@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Diseños: cualquiera con la liga puede ver, dar de alta y editar (sin contraseñas).
+    match /disenos/{id} {
+      allow read: if true;
+      allow write: if request.resource == null || request.resource.data.keys().hasOnly(
+        ['code','desc','cat','tags','estado','nota','img','th','sig','revisar','src','fecha','mod','borrado']);
+    }
+    // Imágenes que se suben desde la herramienta
+    match /imagenes/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['d']) && request.resource.data.d is string;
+      allow delete: if true;
+    }
+    // Todo lo demás, cerrado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

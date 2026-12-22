@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Códigos SANTINO</title>
+<meta name="claude:search" content="Catálogo compartido de diseños de cuadros en canvas con su código y categoría. Se busca un diseño por código o descripción, se sube la foto de un impreso para encontrar su código por coincidencia visual, se dan de alta diseños nuevos. Funciona como base de datos de inventario con identificador de imágenes, en celular o computadora.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap">
+<style>
+/* Netflix Sans only loads if its files are placed in fonts/ (needs its own license); otherwise Inter Tight */
+@font-face{font-family:"Netflix Sans";src:url(fonts/NetflixSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Netflix Sans";src:url(fonts/NetflixSans-Medium.woff2) format("woff2");font-weight:500 600;font-display:swap}
+@font-face{font-family:"Netflix Sans";src:url(fonts/NetflixSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Netflix Sans";src:url(fonts/NetflixSans-Black.woff2) format("woff2");font-weight:800 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f0f0f);--ink:light-dark(#111111,#f2f1ee);--mute:light-dark(#6b6964,#a8a59f);--line:light-dark(#e4e2de,#2a2a2a);--card:light-dark(#f4f3f1,#1a1a1a);--blue:light-dark(#111111,#f2f1ee);--blue2:light-dark(#ecebe7,#202020);--coral:#b5532f;--strip:light-dark(#e4e2de,#262624);--ok:light-dark(#0b8a4a,#3ddc8a);--warn:light-dark(#b35a00,#ffb35c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Netflix Sans","Inter Tight",system-ui,sans-serif;overflow-x:clip}
+.btn.pri,.verdict.hi{color:var(--bg)!important}.verdict.hi b,.verdict.hi{color:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+.code{font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.strip{background:var(--strip);color:var(--ink);font-size:14px}
+.strip .wrap{display:flex;flex-wrap:wrap;gap:4px 28px;padding-top:9px;padding-bottom:9px}
+.strip b{font-weight:700}
+header{background:#111;color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 28px;padding-top:16px;padding-bottom:16px;border-bottom:1px solid #2a2a2a}
+.logo{height:clamp(52px,7vw,72px);width:auto;display:block;flex:none}
+.search.hs{flex:1 1 360px;max-width:640px;background:#fff;color:#111;border:0;border-radius:3px;box-shadow:none;padding:0 14px}
+.search.hs input{font-size:17px;font-weight:500;padding:12px 0;color:#111}
+.search.hs input::placeholder{color:#8a8782}
+@media(max-width:700px){.search.hs{order:3;flex-basis:100%;max-width:none}}
+@media(max-width:600px){.strip span+span{display:none}}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.stats{display:flex;gap:22px;font-size:14px;color:#bdbab4;text-align:right}
+.stats b{display:block;font-size:26px;line-height:1;color:#fff;font-weight:700}
+nav{background:#111;display:flex;justify-content:center;gap:clamp(8px,3vw,34px);overflow-x:auto;scrollbar-width:none;padding:0 16px}
+nav a{flex:none;color:#fff;text-decoration:none;padding:14px 2px 12px;font-size:17px;min-height:44px;border-bottom:2px solid transparent}
+nav a:hover{border-bottom-color:#6b6964}
+nav a[aria-current=page]{border-bottom-color:#fff}
+#conn{background:var(--coral);color:#fff;padding:10px max(16px,4vw);font-weight:600;margin:0}
+</style>
+<div class="strip"><div class="wrap"><span><b>Códigos SANTINO</b> · uso interno</span><span>Busca por código o descripción, o identifica un impreso con foto</span></div></div>
+<header>
+ <div class="wrap">
+  <h1>Códigos SANTINO</h1>
+  <img class="logo" src="logo-blanco.png" alt="SANTINO Cuadros by dizzeño">
+  <label class="search hs"><span aria-hidden="true">🔎︎</span><input id="q" type="search" autocomplete="off" placeholder="SAN00580, 580, pato, flores…" aria-label="Buscar por código o descripción"></label>
+  <div class="stats"><span><b id="nTot">–</b>diseños</span><span><b id="nPen">–</b>pendientes</span></div>
+ </div>
+</header>
+<nav aria-label="Secciones">
+ <a href="#buscar" data-v="buscar">Buscar</a>
+ <a href="#identificar" data-v="identificar">Identificar foto</a>
+ <a href="#alta" data-v="alta" class="w">Dar de alta</a>
+ <a href="#pendientes" data-v="pendientes">Pendientes</a>
+ <a href="#importar" data-v="importar" class="w">Importar</a>
+</nav>
+<div id="conn" hidden></div>
+
+<style>
+main{padding:clamp(32px,5vw,56px) 0 60px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.search{flex:1 1 320px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 0 var(--line);padding:0 14px;background:var(--bg)}
+.search input{border:0;outline:0;background:none;font-size:20px;padding:12px 0;width:100%;font-weight:600}
+.btn{border:1px solid var(--ink);background:var(--bg);border-radius:4px;padding:10px 16px;font-weight:700;min-height:44px;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+a.btn{text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.cor{background:var(--coral);border-color:var(--coral);color:#fff}
+.btn.ghost{border-color:var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:thin}
+.chip{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:7px 14px;font-size:15px;min-height:38px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.count{color:var(--mute);font-size:15px;margin:8px 0 12px}
+.sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.sug:empty{display:none}
+.sug button{border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:4px;padding:6px 12px;font-size:15px;min-height:36px}
+.sug button span{opacity:.7}
+.simb{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;font-weight:600}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 14px;padding:10px 12px;background:var(--card);border-radius:6px}
+.bulk input{border:1px solid var(--line);border-radius:4px;padding:9px 10px;font-size:16px;min-width:0;flex:1 1 160px;background:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.card{border:0;background:var(--card);border-radius:6px;overflow:hidden;text-align:left;padding:0;display:flex;flex-direction:column}
+.card .ph{aspect-ratio:1;background:var(--blue2);display:grid;place-items:center;color:var(--mute);font-size:14px;overflow:hidden}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.card .t{padding:10px 12px 12px}
+.card .code{font-size:20px;display:block}
+.card .d{font-size:14px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--coral);color:#fff;margin-top:6px;margin-right:4px}
+.tag.rv{background:var(--ink);color:var(--bg)}
+.empty{border:2px dashed var(--line);border-radius:18px;padding:36px 24px;text-align:center;max-width:640px;margin:20px auto}
+.empty h2{margin:0 0 8px;font-size:26px}
+.empty p{color:var(--mute);margin:0 0 16px}
+</style>
+<main class="wrap">
+
+<section id="v-buscar">
+ <div class="bar" style="justify-content:flex-end">
+  
+  <button class="btn ghost" id="csv">Descargar lista (CSV)</button>
+ </div>
+ <div class="chips" id="cats" role="group" aria-label="Categorías"></div>
+ <div class="sug" id="sug"></div>
+ <div class="simb" id="simBar" hidden><span id="simTxt"></span><button class="btn ghost" id="simX">Quitar</button></div>
+ <p class="count" id="cnt"></p>
+ <form class="bulk w" id="bulk" hidden novalidate><span id="bulkN"></span><input type="text" id="bulkTag" placeholder="etiqueta, p. ej. kaws" autocomplete="off" aria-label="Etiqueta"><button class="btn" id="bulkAdd" type="submit">Agregar etiqueta</button><button class="btn ghost" id="bulkDel" type="button">Quitar etiqueta</button><span class="hint" id="bulkMsg" style="margin:0"></span></form>
+ <div class="grid" id="grid"></div>
+ <div id="more" style="text-align:center;margin-top:18px" hidden><button class="btn" id="moreBtn">Mostrar más</button></div>
+ <div class="empty" id="emptyAll" hidden>
+  <h2>La base está vacía</h2>
+  <p>Empieza en Importar catálogo: subes todas las imágenes de un jalón y, si el archivo se llama como el código (SAN00580.jpg), lo toma solo.</p>
+  <a class="btn pri w" href="#importar">Importar catálogo</a>
+ </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+h2.h{font-size:26px;line-height:1.1;margin:0 0 6px}
+.lead{color:var(--mute);margin:0 0 16px}
+.drop{border:1px dashed var(--mute);border-radius:6px;padding:28px 18px;text-align:center;background:var(--blue2)}
+.drop p{margin:0 0 14px;font-weight:600}
+.drop .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.fi{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.crop{position:relative;display:inline-block;max-width:100%;touch-action:none;user-select:none;border-radius:12px;overflow:hidden;background:#000}
+.crop img{display:block;max-width:100%;max-height:60vh}
+#box{position:absolute;border:3px solid var(--coral);box-shadow:0 0 0 9999px rgba(0,0,0,.5);cursor:move}
+#box i{position:absolute;width:28px;height:28px;background:var(--coral);border-radius:50%;border:3px solid #fff}
+#box i[data-h=nw]{left:-15px;top:-15px;cursor:nwse-resize}#box i[data-h=ne]{right:-15px;top:-15px;cursor:nesw-resize}
+#box i[data-h=sw]{left:-15px;bottom:-15px;cursor:nesw-resize}#box i[data-h=se]{right:-15px;bottom:-15px;cursor:nwse-resize}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.verdict{border-radius:6px;padding:16px 18px;margin-bottom:14px;background:var(--card)}
+.verdict b{font-size:22px;display:block;line-height:1.15}
+.verdict.hi{background:var(--blue);color:#fff}
+.verdict.no{background:var(--coral);color:#fff}
+.res{display:grid;gap:10px}
+.r{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:8px;border:0;text-align:left;width:100%}
+.r img,.r .ph{width:84px;height:84px;object-fit:cover;border-radius:10px;background:var(--blue2);display:block}
+.r .code{font-size:22px;display:block}
+.r .d{font-size:14px;color:var(--mute);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pct{font-weight:900;font-size:20px;text-align:right}
+.meter{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--blue)}
+.ai{margin-top:14px;padding:14px 16px;border:2px solid var(--line);border-radius:14px}
+.ai p{margin:6px 0 0}
+</style>
+<section id="v-identificar" hidden>
+ <div class="two">
+  <div>
+   <h2 class="h">¿Qué diseño es este impreso?</h2>
+   <p class="lead">Toma foto del impreso de frente. Ajusta el recuadro para que quede solo la imagen, sin mesa ni bordes.</p>
+   <div class="drop" id="qDrop">
+    <p>Foto del impreso</p>
+    <div class="row">
+     <label class="btn pri">Tomar foto<input class="fi" id="qCam" type="file" accept="image/*" capture="environment"></label>
+     <label class="btn">Elegir de galería<input class="fi" id="qFile" type="file" accept="image/*"></label>
+    </div>
+   </div>
+   <div id="qStage" hidden>
+    <div class="crop" id="cropwrap"><img id="qimg" alt="Foto subida"><div id="box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+    <p class="hint">Arrastra las esquinas para recortar. Se vuelve a buscar al soltar.</p>
+    <div class="bar" style="margin-top:10px">
+     <button class="btn" id="rot">Girar 90°</button>
+     <button class="btn ghost" id="qReset">Otra foto</button>
+    </div>
+   </div>
+  </div>
+  <div>
+   <div id="qOut"><div class="verdict"><b>Sube una foto para empezar</b>Aquí salen los diseños que más se parecen, con su código.</div></div>
+   <div class="res" id="qRes"></div>
+   <div class="ai" id="aiBox" hidden>
+    <button class="btn" id="aiBtn">Confirmar con Claude</button>
+    <p id="aiOut" class="hint">Claude compara la foto con las opciones de arriba y te dice cuál es.</p>
+   </div>
+   <div id="qNew" style="margin-top:16px" hidden>
+    <button class="btn cor w" id="qAlta">No está: darla de alta como pendiente</button>
+    <p class="hint">Se guarda con esta foto y un código nuevo. Luego pides la imagen original a quien la mandó imprimir y la cambias.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+form.f{display:grid;gap:14px;max-width:640px}
+.f label{display:grid;gap:6px;font-weight:700}
+.f input[type=text],.f textarea,.f select{border:2px solid var(--line);border-radius:12px;padding:11px 12px;font-size:16px;background:var(--bg);font-weight:400;width:100%}
+.f input[type=text]:focus,.f textarea:focus,.f select:focus{border-color:var(--blue);outline:0}
+.f .codeIn{font-size:26px;font-weight:900;letter-spacing:.02em}
+.f small{font-weight:400;color:var(--mute);font-size:14px}
+.radios{display:flex;flex-wrap:wrap;gap:8px}
+.radios label{display:flex;align-items:center;gap:8px;font-weight:600;border:2px solid var(--line);border-radius:12px;padding:10px 14px;min-height:44px}
+.radios input{width:20px;height:20px;accent-color:var(--blue)}
+.prev{width:100%;max-width:320px;aspect-ratio:1;border-radius:14px;background:var(--blue2);display:grid;place-items:center;overflow:hidden;color:var(--mute)}
+.prev img{width:100%;height:100%;object-fit:contain}
+.err{color:var(--coral);font-weight:700;margin:0}
+</style>
+<section id="v-alta" hidden>
+ <div class="two">
+  <div>
+   <h2 class="h" id="altaTitle">Dar de alta un diseño</h2>
+   <p class="lead">Describe la imagen como la explicarías en el taller, así cualquiera la encuentra.</p>
+   <form class="f" id="altaF" novalidate>
+    <label>Código <input type="text" id="aCode" class="codeIn" autocomplete="off" spellcheck="false"><small id="aCodeHint">Te propongo el siguiente libre. Puedes cambiarlo.</small></label>
+    <label>Descripción <textarea id="aDesc" rows="3" placeholder="Pato Donald con gorra de marinero, fondo azul cielo"></textarea></label>
+    <div class="bar" id="aiDescRow" hidden><button type="button" class="btn ghost" id="aiDesc">Sugerir descripción con Claude</button><span class="hint" id="aiDescMsg" style="margin:0"></span></div>
+    <label>Categoría <input type="text" id="aCat" list="catList" autocomplete="off" placeholder="Infantil, Abstracto, Flores…"><datalist id="catList"></datalist></label>
+    <label>Etiquetas <input type="text" id="aTags" autocomplete="off" placeholder="disney, azul, niños"><small>Separadas por coma. Ayudan a encontrarla buscando.</small></label>
+    <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:700;margin-bottom:6px">Estado</legend>
+     <div class="radios">
+      <label><input type="radio" name="est" value="ok" checked> Tiene imagen original</label>
+      <label><input type="radio" name="est" value="pendiente"> Pendiente: falta original</label>
+     </div>
+    </fieldset>
+    <label>Notas <input type="text" id="aNota" autocomplete="off" placeholder="Quién la mandó imprimir, dónde se guarda…"></label>
+    <div class="radios"><label><input type="checkbox" id="aRev"> Código por revisar</label></div>
+    <p class="err" id="aErr" hidden></p>
+    <div class="bar"><button class="btn pri" id="aSave" type="submit">Guardar</button><button class="btn ghost" type="button" id="aCancel">Limpiar</button></div>
+   </form>
+  </div>
+  <div>
+   <div class="prev" id="aPrev">Sin imagen</div>
+   <div class="bar" style="margin-top:12px">
+    <label class="btn">Elegir imagen<input class="fi" id="aFile" type="file" accept="image/*"></label>
+    <label class="btn ghost">Tomar foto<input class="fi" id="aCam" type="file" accept="image/*" capture="environment"></label>
+   </div>
+   <p class="hint">Sube la imagen digital del diseño si la tienes. Si no, una foto del impreso sirve mientras.</p>
+  </div>
+ </div>
+</section>
+
+<section id="v-pendientes" hidden>
+ <h2 class="h">Pendientes de imagen original</h2>
+ <p class="lead">Impresos que se dieron de alta con foto. Pide la imagen original a quien la mandó imprimir y súbela desde Editar.</p>
+ <div class="grid" id="pgrid"></div>
+ <div class="empty" id="pEmpty" hidden><h2>Nada pendiente</h2><p>Todos los diseños tienen su imagen original.</p></div>
+ <div id="rWrap" hidden style="margin-top:36px">
+  <h2 class="h">Códigos por revisar (<span id="rN">0</span>)</h2>
+  <p class="lead">Al pasar los catálogos, estos códigos se leyeron con duda o venían repetidos. Ábrelos, compáralos con el catálogo que dice en la ficha y quita la marca desde Editar.</p>
+  <div class="grid" id="rgrid"></div>
+ </div>
+</section>
+
+<style>
+.prog{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:14px 0 8px}
+.prog i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+.log{font-size:14px;color:var(--mute);max-height:180px;overflow:auto;border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+.big{font-size:34px;font-weight:900;line-height:1}
+</style>
+<section id="v-importar" hidden>
+ <div class="two">
+  <div>
+   <h2 class="h">Importar el catálogo</h2>
+   <p class="lead">Selecciona muchas imágenes a la vez. Se suben una por una y se les calcula la huella visual para poder identificarlas por foto.</p>
+   <form class="f" id="impF" novalidate>
+    <label>Categoría para este lote <input type="text" id="iCat" list="catList" autocomplete="off" placeholder="Déjalo vacío si vas a categorizar después"></label>
+    <div class="radios">
+     <label><input type="checkbox" id="iName" checked> Tomar el código del nombre del archivo</label>
+     <label><input type="checkbox" id="iOver"> Reemplazar si el código ya existe</label>
+    </div>
+    <small style="color:var(--mute)">SAN00580.jpg, KCR00431.png o 00580.jpg toman ese código. Si el nombre no trae código, se asigna el siguiente SAN libre. Si el código ya existe, no se omite: se sube como CÓDIGO-2 y queda en Pendientes para revisar. El nombre del archivo queda guardado en Notas.</small>
+    <div class="bar"><label class="btn pri">Elegir imágenes<input class="fi" id="iFiles" type="file" accept="image/*" multiple></label><button type="button" class="btn ghost" id="iStop" hidden>Detener</button></div>
+   </form>
+  </div>
+  <div>
+   <div id="iStat" class="verdict"><b>Listo para importar</b>Se guarda una copia ligera (máx. 1600 px) para identificar, no el archivo de impresión.</div>
+   <div class="prog"><i id="iBar"></i></div>
+   <div class="bar" style="gap:24px"><span><span class="big" id="iDone">0</span> subidas</span><span><span class="big" id="iSkip">0</span> con código repetido</span><span><span class="big" id="iErr">0</span> errores</span></div>
+   <div class="log" id="iLog"></div>
+  </div>
+ </div>
+ <div class="two" hidden style="margin-top:40px;border-top:2px solid var(--line);padding-top:28px">
+  <div>
+   <h2 class="h">Describir con Claude</h2>
+   <p class="lead">Claude ve las imágenes que no tienen descripción y les pone una frase corta (como la dirías en el taller) y etiquetas. Así se pueden encontrar escribiendo "pato", "Virgen" o "carro rojo". Va de varias en varias y usa tu cuenta de Claude.</p>
+   <div class="bar"><button class="btn pri" id="dGo" disabled>Describir <span id="dN">0</span> diseños</button><button class="btn ghost" id="dStop" hidden>Detener</button></div>
+   <p class="hint" id="dMsg"></p>
+  </div>
+  <div>
+   <div class="prog"><i id="dBar"></i></div>
+   <div class="log" id="dLog"></div>
+  </div>
+ </div>
+</section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(5,8,25,.7);display:grid;place-items:center;padding:16px;z-index:20}
+.md{background:var(--bg);border-radius:8px;max-width:900px;width:100%;max-height:calc(100% - 16px);overflow:auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+@media(max-width:700px){.md{grid-template-columns:minmax(0,1fr)}}
+.md .im{background:#000;display:grid;place-items:center;min-height:240px}
+.md .im img{max-width:100%;max-height:70vh;display:block}
+.md .in{padding:22px}
+.md .code{font-size:clamp(40px,7vw,60px);line-height:1;display:block;color:var(--blue)}
+.md dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 10px;margin:16px 0}
+.md dt{color:var(--mute)}.md dd{margin:0}
+.md .bar{margin-top:10px}
+.x{position:absolute;right:20px;top:20px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;z-index:30;max-width:calc(100% - 32px)}
+</style>
+<div class="ov" id="ov" hidden>
+ <div class="md" role="dialog" aria-modal="true" aria-labelledby="mCode">
+  <div class="im" id="mIm"></div>
+  <div class="in">
+   <span class="code" id="mCode"></span>
+   <p id="mDesc" style="font-size:18px;margin:10px 0 0"></p>
+   <dl><dt>Categoría</dt><dd id="mCat"></dd><dt>Etiquetas</dt><dd id="mTags"></dd><dt>Estado</dt><dd id="mEst"></dd><dt>Notas</dt><dd id="mNota"></dd><dt>Catálogo</dt><dd id="mSrc"></dd></dl>
+   <div class="bar"><button class="btn pri" id="mCopy">Copiar código</button><button class="btn" id="mSim">Ver parecidos</button><a class="btn" id="mPdf" target="_blank" rel="noopener" hidden>Ver en catálogo</a><button class="btn w" id="mEdit">Editar</button><button class="btn ghost w" id="mDel">Eliminar</button></div>
+   <div class="bar"><button class="btn ghost" id="mClose">Cerrar</button></div>
+  </div>
+ </div>
+</div>
+<div id="toast" hidden role="status"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const blobUrl=id=>id||'';
+const isAsset=()=>false;
+/* catalog images live packed in a few bundle files: "f/t/0.jpg#start-end" */
+const bundles=new Map(),urls=new Map();
+function bundle(p){if(!bundles.has(p))bundles.set(p,fetch(p).then(r=>{if(!r.ok)throw new Error('img');return r.blob()}).catch(e=>{bundles.delete(p);throw e}));return bundles.get(p)}
+/* refs: "b/t0.jpg#start-end" (packed in the repo), "data:..." (thumbnail saved in Firestore), "fs:ID" (big image in Firestore) */
+async function getBlob(ref){
+ if(!ref)throw new Error('sin imagen');
+ if(ref.includes('#')){const[p,r]=ref.split('#');const[a,b]=r.split('-').map(Number);return(await bundle(p)).slice(a,b,'image/jpeg')}
+ if(ref.startsWith('fs:')){const s=await db.doc('imagenes/'+ref.slice(3)).get();if(!s.exists)throw new Error('img');ref=s.data().d}
+ const r=await fetch(ref);if(!r.ok)throw new Error('img');return r.blob();
+}
+const blobToData=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)});
+function refUrl(ref){if(ref.startsWith('data:'))return Promise.resolve(ref);if(!(ref.includes('#')||ref.startsWith('fs:')))return Promise.resolve(ref);if(!urls.has(ref))urls.set(ref,getBlob(ref).then(b=>URL.createObjectURL(b)).catch(e=>{urls.delete(ref);throw e}));return urls.get(ref)}
+function hydrate(root){root.querySelectorAll('img[data-r]:not([src])').forEach(im=>{refUrl(im.dataset.r).then(u=>{im.src=u}).catch(()=>{})})}
+const docId=c=>String(c).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/ /g,'_').replace(/[^A-Z0-9_-]/g,'_');
+const numOf=c=>{const m=/(\d+)\D*$/.exec(c||'');return m?+m[1]:null};
+const PAGE=120;
+let db=null,sample=null,sampleMax=0,canWrite=true,loaded=false,baseMap=new Map();
+let items=new Map(),cat='',shown=PAGE,editing=null,altaBlob=null;
+
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3200)}
+function conn(m){const c=$('#conn');c.textContent=m||'';c.hidden=!m}
+
+/* ---------- routing ---------- */
+const views=['buscar','identificar','alta','pendientes','importar'];
+function route(){
+ let v=location.hash.slice(1);if(!views.includes(v))v='buscar';
+ if(!canWrite&&(v==='alta'||v==='importar'))v='buscar';
+ for(const x of views)$('#v-'+x).hidden=x!==v;
+ document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ if(v==='alta'&&!editing&&!$('#aCode').value)$('#aCode').value=nextCode();
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- codes ---------- */
+function normCode(s){s=String(s||'').toUpperCase().trim().replace(/\s+/g,' ');const t=s.replace(/[\s_-]/g,'');const m=t.match(/^(?:SAN)?0*(\d{1,4})$/);if(m)return 'SAN'+m[1].padStart(5,'0');const k=t.match(/^([A-Z]{1,5})(\d{4,8})$/);return k?k[1]+k[2]:s}
+/* new codes continue the regular SAN series (the SAN14xxx block is left aside) */
+function nextCode(extra){const used=new Set();let mx=0;const scan=c=>{const m=/^SAN(\d+)$/.exec(c);if(m){used.add(+m[1]);if(+m[1]<10000)mx=Math.max(mx,+m[1])}};for(const it of items.values())scan(it.code);if(extra)for(const k of extra)scan(k);let n=mx+1;while(used.has(n))n++;return 'SAN'+String(n).padStart(5,'0')}
+
+/* ---------- images & visual signature ---------- */
+function loadImg(blob){return new Promise((res,rej)=>{const u=URL.createObjectURL(blob);const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('No se pudo abrir la imagen (prueba con JPG o PNG)'));i.src=u})}
+function toCanvas(src,max,crop,rot){
+ const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
+ const k=crop||{x:0,y:0,w:1,h:1};
+ const cx=k.x*sw,cy=k.y*sh,cw=Math.max(1,k.w*sw),ch=Math.max(1,k.h*sh);
+ const s=Math.min(1,max/Math.max(cw,ch));const w=Math.max(1,Math.round(cw*s)),h=Math.max(1,Math.round(ch*s));
+ const r=((rot||0)%360+360)%360,c=document.createElement('canvas');
+ c.width=r%180?h:w;c.height=r%180?w:h;const x=c.getContext('2d');
+ x.translate(c.width/2,c.height/2);x.rotate(r*Math.PI/180);x.drawImage(src,cx,cy,cw,ch,-w/2,-h/2,w,h);return c;
+}
+const toBlob=(c,q)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('No se pudo preparar la imagen')),'image/jpeg',q));
+/* halve step by step so the tiny version averages every pixel, like the catalog import does */
+function pix(src,w,h){
+ let cur=src,cw=src.width,ch=src.height;
+ while(cw/2>=w*2&&ch/2>=h*2){const n=document.createElement('canvas');n.width=Math.round(cw/2);n.height=Math.round(ch/2);const nx=n.getContext('2d');nx.imageSmoothingQuality='high';nx.drawImage(cur,0,0,n.width,n.height);cur=n;cw=n.width;ch=n.height}
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(cur,0,0,w,h);return x.getImageData(0,0,w,h).data}
+function sigOf(src){
+ const a=pix(src,9,8);let bits='';
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){const i=(y*9+x)*4,j=i+4;bits+=(a[i]*.299+a[i+1]*.587+a[i+2]*.114)<(a[j]*.299+a[j+1]*.587+a[j+2]*.114)?'1':'0'}
+ let d='';for(let i=0;i<64;i+=4)d+=parseInt(bits.slice(i,i+4),2).toString(16);
+ const N=32,p=pix(src,N,N),g=new Array(48).fill(0);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=(y*N+x)*4,cell=((y>>3)*4+(x>>3))*3;g[cell]+=p[i];g[cell+1]+=p[i+1];g[cell+2]+=p[i+2]}
+ for(let ch=0;ch<3;ch++){let m=0;for(let k=0;k<16;k++)m+=g[k*3+ch];m/=16;let v=0;for(let k=0;k<16;k++)v+=(g[k*3+ch]-m)**2;const sd=Math.sqrt(v/16)||1;for(let k=0;k<16;k++)g[k*3+ch]=+((g[k*3+ch]-m)/sd).toFixed(2)}
+ const h=new Array(16).fill(0);let tot=0;
+ for(let i=0;i<p.length;i+=4){const r=p[i]/255,G=p[i+1]/255,b=p[i+2]/255,mx=Math.max(r,G,b),mn=Math.min(r,G,b),dlt=mx-mn,sat=mx?dlt/mx:0;
+  if(sat>.2&&mx>.15){let hu=mx===r?((G-b)/dlt)%6:mx===G?(b-r)/dlt+2:(r-G)/dlt+4;hu=(hu*60+360)%360;h[Math.floor(hu/30)%12]+=sat;tot+=sat}
+  else{h[12+Math.min(3,Math.floor(mx*4))]+=.5;tot+=.5}}
+ for(let k=0;k<16;k++)h[k]=+(h[k]/(tot||1)).toFixed(3);
+ return{d,g,h};
+}
+function ham(a,b){let n=0;for(let i=0;i<16;i++){let x=parseInt(a[i],16)^parseInt(b[i],16);while(x){n+=x&1;x>>=1}}return n}
+function score(q,t){
+ if(!t||!t.d||!t.g||!t.h)return 0;
+ const hs=Math.max(0,1-ham(q.d,t.d)/32);
+ let e=0;for(let i=0;i<48;i++)e+=(q.g[i]-t.g[i])**2;const gs=Math.max(0,1-Math.sqrt(e)/8);
+ let hi=0;for(let i=0;i<16;i++)hi+=Math.min(q.h[i],t.h[i]);
+ return .35*hs+.4*gs+.25*hi;
+}
+
+/* ---------- search grid ---------- */
+function list(){return[...items.values()].sort((a,b)=>a.code<b.code?-1:1)}
+/* word search: plurals, small typos and a few synonyms */
+const SYN={perro:['perrito','cachorro','perros'],gato:['gatito','felino'],virgen:['guadalupe','maria','guadalupana'],jesus:['cristo','jesucristo'],carro:['auto','coche','automovil','vehiculo'],coche:['carro','auto'],auto:['carro','coche'],moto:['motocicleta'],flor:['flores','floral'],mar:['playa','oceano','olas'],playa:['mar'],nino:['infantil','ninos','bebe'],bebe:['infantil'],corazon:['amor'],leon:['leones','felino'],mariposa:['mariposas'],ciudad:['ciudades','edificios'],abstracto:['abstractos','abstracta'],dorado:['oro','dorada'],oro:['dorado'],negro:['negra'],rosa:['rosas','rosado']};
+const stem=w=>w.length>4&&w.endsWith('es')?w.slice(0,-2):w.length>3&&w.endsWith('s')?w.slice(0,-1):w;
+function lev1(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1}
+const tokCache=new WeakMap();
+function toks(it){let t=tokCache.get(it);if(!t){t=norm([it.code,it.desc,it.cat,(it.tags||[]).join(' '),it.nota].join(' ')).split(/[^a-z0-9ñ]+/).filter(Boolean);tokCache.set(it,t)}return t}
+function wordHit(t,w){
+ const alts=[w,...(SYN[w]||[]),...(SYN[stem(w)]||[])].map(stem);
+ return t.some(x=>{const sx=stem(x);return alts.some(a=>sx.startsWith(a)||x.includes(a)||(a.length>=5&&!/\d/.test(a+x)&&lev1(sx,a)))});
+}
+/* code mode: "SAN", "SAN006", "san00617", "617" narrow down by prefix as you type */
+const codeKey=c=>norm(c).replace(/[^a-z0-9]/g,'');
+function codeMode(n){
+ const k=n.replace(/[\s_-]/g,'');
+ if(/^\d+$/.test(k))return{digits:k};
+ if(/^[a-z]{1,5}\d*$/.test(k)&&[...items.values()].some(it=>codeKey(it.code).startsWith(k)))return{prefix:k};
+ return null;
+}
+function matches(it,q){
+ if(!q)return true;const n=norm(q).trim();if(!n)return true;
+ const cm=codeMode(n);
+ if(cm&&cm.prefix)return codeKey(it.code).startsWith(cm.prefix);
+ if(cm&&cm.digits){const d=(/(\d+)\D*$/.exec(it.code)||[])[1]||'';return d.startsWith(cm.digits)||d.replace(/^0+/,'').startsWith(cm.digits.replace(/^0+/,'')||'0')}
+ const t=toks(it);return n.split(/\s+/).every(w=>wordHit(t,w));
+}
+let simTo=null;
+function renderSug(all){
+ const q=norm($('#q').value).trim(),last=q.split(/\s+/).pop()||'',box=$('#sug');
+ if(last.length<2||/^\d+$/.test(last)||simTo||codeMode(q)){box.innerHTML='';return}
+ const cnt=new Map();
+ for(const it of all){const seen=new Set([...(it.tags||[]).map(norm),...norm(it.desc).split(/[^a-z0-9ñ]+/).filter(w=>w.length>3)]);if(it.cat)seen.add(norm(it.cat));for(const w of seen)if(w.startsWith(last)&&w!==last)cnt.set(w,(cnt.get(w)||0)+1)}
+ const top=[...cnt].sort((a,b)=>b[1]-a[1]).slice(0,8);
+ box.innerHTML=top.map(([w,c])=>`<button type="button" data-w="${esc(w)}">${esc(w)} <span>(${c})</span></button>`).join('');
+}
+$('#sug').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const parts=$('#q').value.trim().split(/\s+/);parts[parts.length-1]=b.dataset.w;$('#q').value=parts.join(' ')+' ';shown=PAGE;renderGrid();$('#q').focus()});
+$('#simX').onclick=()=>{simTo=null;renderGrid()};
+function cardHTML(it){
+ const th=it.th?`<img data-r="${esc(it.th)}" alt="">`:'Sin imagen';
+ return `<button class="card" data-c="${esc(it.id)}"><span class="ph">${th}</span><span class="t"><span class="code">${esc(it.code)}</span><span class="d">${esc(it.desc||it.cat||'Sin descripción')}</span>${it.estado==='pendiente'?'<span class="tag">Pendiente</span>':''}${it.revisar?'<span class="tag rv">Revisar código</span>':''}</span></button>`;
+}
+function renderCats(){
+ const cs=[...new Set(list().map(i=>i.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+ $('#cats').innerHTML=['',...cs].map(c=>`<button class="chip" data-cat="${esc(c)}" aria-pressed="${c===cat}">${esc(c||'Todas')}</button>`).join('');
+ $('#catList').innerHTML=cs.map(c=>`<option value="${esc(c)}">`).join('');
+}
+function renderGrid(){
+ const q=$('#q').value;const all=list();
+ let f;
+ if(simTo&&items.get(simTo)?.sig){const base=items.get(simTo);f=all.filter(i=>i.sig&&i.id!==simTo).map(i=>[i,score(base.sig,i.sig)]).sort((a,b)=>b[1]-a[1]).slice(0,48).map(x=>x[0]);f.unshift(base);$('#simBar').hidden=false;$('#simTxt').textContent=`Parecidos a ${base.code}`}
+ else{simTo=null;$('#simBar').hidden=true;f=all.filter(i=>(!cat||i.cat===cat)&&matches(i,q))}
+ lastF=f;renderSug(all);
+ const filtered=!!(q.trim()||cat||simTo);$('#bulk').hidden=!canWrite||!filtered||!f.length;$('#bulkN').textContent=`${f.length} diseños en pantalla:`;
+ if(/^\d+$/.test(q.trim())){const n=+q.trim();f.sort((a,b)=>(numOf(a.code)===n?0:1)-(numOf(b.code)===n?0:1)||(a.code<b.code?-1:1))}
+ $('#grid').innerHTML=f.slice(0,shown).map(cardHTML).join('');hydrate($('#grid'));
+ $('#more').hidden=f.length<=shown;
+ $('#cnt').textContent=simTo?`${f.length-1} diseños más parecidos, del más al menos`:loaded||all.length?(q||cat?`${f.length} de ${all.length} diseños`:`${all.length} diseños`):'Cargando…';
+ $('#emptyAll').hidden=!(loaded&&all.length===0&&canWrite);
+ const p=all.filter(i=>i.estado==='pendiente'),rv=all.filter(i=>i.revisar);
+ $('#pgrid').innerHTML=p.map(cardHTML).join('');hydrate($('#pgrid'));$('#pEmpty').hidden=p.length>0;
+ $('#rgrid').innerHTML=rv.map(cardHTML).join('');hydrate($('#rgrid'));$('#rWrap').hidden=!rv.length;$('#rN').textContent=rv.length;
+ $('#nTot').textContent=all.length;$('#nPen').textContent=p.length+rv.length;
+ const nd=all.filter(i=>!i.desc&&i.th).length;$('#dN').textContent=nd;$('#dGo').disabled=!nd||!sample||descRunning;
+}
+let lastF=[];
+async function saveTags(it,tags){if(!db)throw new Error('sin base');const x={...it,tags,mod:Date.now()};delete x.id;await db.doc('disenos/'+it.id).set(x)}
+async function bulkTag(add){
+ const tag=norm($('#bulkTag').value).trim();if(!tag){$('#bulkMsg').textContent='Escribe la etiqueta';return}
+ const todo=lastF.filter(it=>{const has=(it.tags||[]).map(norm).includes(tag);return add?!has:has});
+ if(!todo.length){$('#bulkMsg').textContent=add?'Ya la tienen todos':'Ninguno la tiene';return}
+ $('#bulkAdd').disabled=$('#bulkDel').disabled=true;let n=0;
+ for(const it of todo){const tags=add?[...(it.tags||[]),tag]:(it.tags||[]).filter(t=>norm(t)!==tag);
+  try{await saveTags(it,tags);n++;$('#bulkMsg').textContent=`${n} de ${todo.length}…`}catch(e){}}
+ $('#bulkMsg').textContent=`Listo: ${add?'agregada a':'quitada de'} ${n}`;$('#bulkAdd').disabled=$('#bulkDel').disabled=false;
+}
+$('#bulk').addEventListener('submit',e=>{e.preventDefault();bulkTag(true)});$('#bulkDel').onclick=()=>bulkTag(false);
+let rt=0;function renderAll(){cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{renderCats();renderGrid()})}
+$('#q').addEventListener('input',()=>{shown=PAGE;simTo=null;if(location.hash&&location.hash!=='#buscar')location.hash='buscar';renderGrid()});
+$('#cats').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;cat=b.dataset.cat;shown=PAGE;renderCats();renderGrid()});
+$('#moreBtn').addEventListener('click',()=>{shown+=PAGE;renderGrid()});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-c]');if(c)openItem(c.dataset.c)});
+
+/* ---------- detail modal ---------- */
+let mItem=null,delArm=false;
+function openItem(id){
+ const it=items.get(id);if(!it)return;mItem=it;delArm=false;$('#mDel').textContent='Eliminar';
+ $('#mSrc').textContent=it.src||'—';
+ {const m=/^([^,]+),\s*p[aá]g\.\s*(\d+)/i.exec(it.src||'');const a=$('#mPdf');
+  if(m){a.href='catalogos/'+m[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()+'.pdf#page='+m[2];a.hidden=false}else a.hidden=true}
+ $('#mIm').innerHTML=it.img||it.th?`<img data-r="${esc(it.img||it.th)}" alt="">`:'<span style="color:#aaa">Sin imagen</span>';hydrate($('#mIm'));
+ $('#mCode').textContent=it.code;$('#mDesc').textContent=it.desc||'Sin descripción';
+ $('#mCat').textContent=it.cat||'—';$('#mTags').textContent=(it.tags||[]).join(', ')||'—';
+ $('#mEst').textContent=it.estado==='pendiente'?'Pendiente: falta imagen original':'Con imagen original';
+ $('#mNota').textContent=(it.revisar?'Revisar código. ':'')+(it.nota||'')||'—';
+ $('#ov').hidden=false;$('#mCopy').focus();
+}
+function closeM(){$('#ov').hidden=true;mItem=null}
+$('#mClose').onclick=closeM;$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeM()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)closeM()});
+$('#mCopy').onclick=async()=>{try{await navigator.clipboard.writeText(mItem.code);toast('Copiado: '+mItem.code)}catch{toast(mItem.code)}};
+$('#mEdit').onclick=()=>{const it=mItem;closeM();startEdit(it)};
+$('#mSim').onclick=()=>{const it=mItem;if(!it.sig){toast('Este diseño no tiene huella visual');return}closeM();simTo=it.id;location.hash='buscar';route();renderGrid();window.scrollTo(0,0)};
+$('#mDel').onclick=async()=>{
+ if(!delArm){delArm=true;$('#mDel').textContent='¿Seguro? Toca otra vez';return}
+ const it=mItem;try{await db.doc('disenos/'+it.id).set({borrado:true,mod:Date.now()});if(String(it.img||'').startsWith('fs:'))db.doc('imagenes/'+it.img.slice(3)).delete().catch(()=>{});toast(it.code+' eliminado');closeM()}catch(e){toast('No se pudo eliminar: '+(e.message||e.code))}
+};
+
+/* ---------- save ---------- */
+async function saveItem(o){
+ const code=normCode(o.code);
+ if(!code)throw new Error('Pon un código');
+ const id=docId(code);if(!id.replace(/_/g,''))throw new Error('Ese código no es válido');
+ const prev=o.prev||null;
+ if(!db)throw new Error('Falta configurar Firebase, por ahora solo se puede consultar');
+ if(!prev||prev.id!==id){if(items.has(id))throw new Error(`El código ${code} ya existe`)}
+ let img=prev?.img||null,th=prev?.th||null,sig=prev?.sig||null;
+ if(o.blob){
+  const im=await loadImg(o.blob);const big=toCanvas(im,1000);
+  sig=sigOf(toCanvas(im,360));
+  const r=await db.collection('imagenes').add({d:await blobToData(await toBlob(big,.8))});
+  if(String(prev?.img||'').startsWith('fs:'))db.doc('imagenes/'+prev.img.slice(3)).delete().catch(()=>{});
+  img='fs:'+r.id;th=toCanvas(im,300).toDataURL('image/jpeg',.75);
+ }
+ const tags=Array.isArray(o.tags)?o.tags:String(o.tags||'').split(',').map(s=>s.trim()).filter(Boolean);
+ const now=Date.now();
+ const data={code,desc:String(o.desc||'').trim(),cat:String(o.cat||'').trim(),tags,estado:o.estado==='pendiente'?'pendiente':'ok',nota:String(o.nota||'').trim(),img,th,sig,revisar:!!o.revisar,fecha:prev?.fecha||now,mod:now};
+ if(prev?.src)data.src=prev.src;
+ await db.doc('disenos/'+id).set(data);
+ if(prev&&prev.id!==id)await db.doc('disenos/'+prev.id).set({borrado:true,mod:now});
+ return code;
+}
+
+/* ---------- alta / edit ---------- */
+function setPrev(blob){altaBlob=blob;const p=$('#aPrev');if(!blob){p.textContent='Sin imagen';return}const u=URL.createObjectURL(blob);p.innerHTML='';const i=new Image();i.src=u;i.alt='Vista previa';p.append(i)}
+function resetAlta(){editing=null;altaBlob=null;$('#altaF').reset();$('#altaTitle').textContent='Dar de alta un diseño';$('#aCode').value=nextCode();$('#aCode').readOnly=false;$('#aCodeHint').textContent='Te propongo el siguiente libre. Puedes cambiarlo.';$('#aErr').hidden=true;setPrev(null);$('#aiDescMsg').textContent=''}
+function startEdit(it){
+ resetAlta();editing=it;$('#altaTitle').textContent='Editar '+it.code;
+ $('#aCode').value=it.code;$('#aCodeHint').textContent='Si cambias el código, se mueve el diseño al nuevo.';
+ $('#aDesc').value=it.desc||'';$('#aCat').value=it.cat||'';$('#aTags').value=(it.tags||[]).join(', ');$('#aNota').value=it.nota||'';
+ document.querySelector(`input[name=est][value=${it.estado==='pendiente'?'pendiente':'ok'}]`).checked=true;
+ $('#aRev').checked=!!it.revisar;
+ const p=$('#aPrev');if(it.img||it.th){p.innerHTML='';const i=new Image();i.alt='Imagen actual';refUrl(it.img||it.th).then(u=>i.src=u).catch(()=>{});p.append(i)}
+ location.hash='alta';
+}
+for(const id of['#aFile','#aCam'])$(id).addEventListener('change',e=>{const f=e.target.files[0];if(f){setPrev(f);if(editing&&editing.estado==='pendiente'&&id==='#aFile')document.querySelector('input[name=est][value=ok]').checked=true}e.target.value=''});
+$('#aCancel').onclick=resetAlta;
+$('#altaF').addEventListener('submit',async e=>{
+ e.preventDefault();const b=$('#aSave');b.disabled=true;b.textContent='Guardando…';$('#aErr').hidden=true;
+ try{
+  if(!editing&&!altaBlob)throw new Error('Sube la imagen o una foto del impreso');
+  const code=await saveItem({code:$('#aCode').value,desc:$('#aDesc').value,cat:$('#aCat').value,tags:$('#aTags').value,nota:$('#aNota').value,estado:document.querySelector('input[name=est]:checked').value,revisar:$('#aRev').checked,blob:altaBlob,prev:editing});
+  toast('Guardado como '+code);resetAlta();location.hash='buscar';$('#q').value=code;renderGrid();
+ }catch(err){$('#aErr').textContent=err.code==='quota_exceeded'?'La base está llena. Avísale a Miguel.':(err.message||'No se pudo guardar');$('#aErr').hidden=false}
+ finally{b.disabled=false;b.textContent='Guardar'}
+});
+$('#aiDesc').onclick=async()=>{
+ const src=altaBlob||(editing&&(editing.img||editing.th)?await getBlob(editing.img||editing.th).catch(()=>null):null);
+ if(!src){$('#aiDescMsg').textContent='Primero sube una imagen.';return}
+ const b=$('#aiDesc');b.disabled=true;$('#aiDescMsg').textContent='Viendo la imagen…';
+ const cats=[...new Set(list().map(i=>i.cat).filter(Boolean))];
+ try{
+  const r=await sample.json('Esta es la imagen de un diseño de cuadro en canvas de una tienda mexicana. Descríbela en español de México en una frase corta y concreta, como se la explicarías a quien arma los cuadros en el taller para que la reconozca (personajes, objetos, colores dominantes, fondo). No inventes nombres que no se vean. Responde solo JSON: {"desc":"...","cat":"...","tags":["..."]}. cat: una categoría corta'+(cats.length?', de preferencia una de estas si aplica: '+cats.join(', '):'')+'. tags: de 3 a 6 palabras clave en minúsculas.',{images:[src],modelTier:'quick'});
+  if(r&&r.desc){$('#aDesc').value=String(r.desc);if(!$('#aCat').value&&r.cat)$('#aCat').value=String(r.cat);if(!$('#aTags').value&&Array.isArray(r.tags))$('#aTags').value=r.tags.map(String).join(', ');$('#aiDescMsg').textContent='Listo, revísala antes de guardar.'}
+  else $('#aiDescMsg').textContent='No salió una respuesta clara.';
+ }catch(e){if(['not_granted','sampling_disabled','images_unavailable','not_declared'].includes(e.code)){$('#aiDescRow').hidden=true;$('#aiBox').hidden=true;sample=null}else $('#aiDescMsg').textContent=e.code==='rate_limited'?'Muchas consultas seguidas, intenta en un rato.':'No se pudo, intenta otra vez.'}
+ finally{b.disabled=false}
+};
+
+/* ---------- identify ---------- */
+let qImg=null,qBlob=null,rotQ=0,crop={x:.05,y:.05,w:.9,h:.9},qTop=[];
+async function takeQ(f){
+ if(!f)return;
+ try{qImg=await loadImg(f);qBlob=f;rotQ=0;crop={x:.05,y:.05,w:.9,h:.9};
+  $('#qimg').src=qImg.src;$('#qDrop').hidden=true;$('#qStage').hidden=false;$('#qimg').style.transform='';
+  placeBox();runMatch();
+ }catch(e){toast(e.message)}
+}
+for(const id of['#qCam','#qFile'])$(id).addEventListener('change',e=>{takeQ(e.target.files[0]);e.target.value=''});
+$('#qReset').onclick=()=>{qImg=null;qBlob=null;$('#qDrop').hidden=false;$('#qStage').hidden=true;$('#qRes').innerHTML='';$('#aiBox').hidden=true;$('#qNew').hidden=true;$('#qOut').innerHTML='<div class="verdict"><b>Sube una foto para empezar</b>Aquí salen los diseños que más se parecen, con su código.</div>'};
+$('#rot').onclick=()=>{rotQ=(rotQ+90)%360;runMatch();toast('Girada '+rotQ+'°')};
+function placeBox(){const b=$('#box');b.style.left=crop.x*100+'%';b.style.top=crop.y*100+'%';b.style.width=crop.w*100+'%';b.style.height=crop.h*100+'%'}
+{
+ let drag=null;const wrap=$('#cropwrap');
+ wrap.addEventListener('pointerdown',e=>{const h=e.target.dataset.h||(e.target.id==='box'?'m':null);if(!h)return;e.preventDefault();wrap.setPointerCapture(e.pointerId);drag={h,sx:e.clientX,sy:e.clientY,c:{...crop}}});
+ wrap.addEventListener('pointermove',e=>{
+  if(!drag)return;const r=wrap.getBoundingClientRect();const dx=(e.clientX-drag.sx)/r.width,dy=(e.clientY-drag.sy)/r.height,c={...drag.c},mn=.1;
+  if(drag.h==='m'){c.x=Math.min(Math.max(0,c.x+dx),1-c.w);c.y=Math.min(Math.max(0,c.y+dy),1-c.h)}
+  else{
+   if(drag.h.includes('w')){const nx=Math.min(Math.max(0,c.x+dx),c.x+c.w-mn);c.w+=c.x-nx;c.x=nx}
+   if(drag.h.includes('e'))c.w=Math.min(Math.max(mn,c.w+dx),1-c.x);
+   if(drag.h.includes('n')){const ny=Math.min(Math.max(0,c.y+dy),c.y+c.h-mn);c.h+=c.y-ny;c.y=ny}
+   if(drag.h.includes('s'))c.h=Math.min(Math.max(mn,c.h+dy),1-c.y);
+  }
+  crop=c;placeBox();
+ });
+ const end=()=>{if(drag){drag=null;runMatch()}};
+ wrap.addEventListener('pointerup',end);wrap.addEventListener('pointercancel',end);
+}
+function queryCanvas(){return toCanvas(qImg,900,crop,rotQ)}
+function runMatch(){
+ if(!qImg)return;
+ const base=toCanvas(qImg,400,crop,rotQ);
+ const sigs=[0,90,180,270].map(r=>sigOf(r?toCanvas(base,400,null,r):base));
+ const sc=list().filter(i=>i.sig).map(i=>({it:i,s:Math.max(...sigs.map(q=>score(q,i.sig)))})).sort((a,b)=>b.s-a.s);
+ qTop=sc.slice(0,6);
+ const best=qTop[0];let v;
+ if(!items.size)v='<div class="verdict no"><b>La base está vacía</b>Primero hay que importar el catálogo.</div>';
+ else if(best&&best.s>=.78)v=`<div class="verdict hi"><b>Es muy probable que sea ${esc(best.it.code)}</b>Revisa que la imagen coincida antes de usar el código.</div>`;
+ else if(best&&best.s>=.62)v='<div class="verdict"><b>Hay opciones parecidas</b>Revisa la lista. Si ninguna es, probablemente no tiene código.</div>';
+ else v='<div class="verdict no"><b>Parece que no está en el catálogo</b>Revisa la lista por si acaso, o recorta mejor la foto.</div>';
+ $('#qOut').innerHTML=v;
+ $('#qRes').innerHTML=qTop.map(({it,s})=>{const p=Math.round(s*100);return`<button class="r" data-c="${esc(it.id)}">${it.th?`<img data-r="${esc(it.th)}" alt="">`:'<span class="ph"></span>'}<span><span class="code">${esc(it.code)}</span><span class="d">${esc(it.desc||'Sin descripción')}</span><span class="meter"><i style="width:${p}%"></i></span></span><span class="pct">${p}%</span></button>`}).join('');hydrate($('#qRes'));
+ $('#aiBox').hidden=!(sample&&qTop.length);$('#aiOut').textContent='Claude compara la foto con las opciones de arriba y te dice cuál es.';
+ $('#qNew').hidden=!canWrite;
+}
+$('#aiBtn').onclick=async()=>{
+ const b=$('#aiBtn');b.disabled=true;$('#aiOut').textContent='Comparando… puede tardar unos segundos.';
+ try{
+  const n=Math.max(0,Math.min(qTop.length,(sampleMax||6)-1,5));const cand=qTop.slice(0,n);
+  const blobs=[await toBlob(queryCanvas(),.85)];
+  for(const c of cand)blobs.push(await getBlob(c.it.th));
+  const lines=cand.map((c,i)=>`Imagen ${i+2}: código ${c.it.code}`).join('\n');
+  const r=await sample.json('La imagen 1 es una foto de un cuadro impreso en canvas: puede verse en ángulo, con reflejos, sombras, girada o con bordes de la mesa. Las demás son diseños digitales del catálogo:\n'+lines+'\n¿Cuál es exactamente el mismo diseño que la imagen 1? Fíjate en la composición y los elementos, no solo en los colores. Si ninguna es el mismo diseño, match es null. Responde solo JSON: {"match":"CÓDIGO o null","confianza":"alta|media|baja","por_que":"una frase corta en español"}',{images:blobs,modelTier:'default'});
+  const m=r&&r.match&&String(r.match).toUpperCase();
+  if(m&&items.has(docId(m)))$('#aiOut').textContent=`Claude dice: es ${m} (confianza ${r.confianza||'?'}). ${r.por_que||''}`;
+  else $('#aiOut').textContent=`Claude dice: ninguna de estas es. ${r&&r.por_que||''}`;
+ }catch(e){if(['not_granted','sampling_disabled','images_unavailable','not_declared'].includes(e.code)){$('#aiBox').hidden=true;$('#aiDescRow').hidden=true;sample=null}else $('#aiOut').textContent=e.code==='rate_limited'?'Muchas consultas seguidas, intenta en un rato.':'No se pudo comparar, intenta otra vez.'}
+ finally{b.disabled=false}
+};
+$('#qAlta').onclick=async()=>{
+ if(!qImg)return;resetAlta();
+ try{setPrev(await toBlob(queryCanvas(),.88))}catch{}
+ document.querySelector('input[name=est][value=pendiente]').checked=true;
+ $('#aNota').value='Alta desde foto del impreso. Pedir imagen original.';
+ location.hash='alta';$('#aDesc').focus();
+};
+
+/* ---------- import ---------- */
+let stop=false;
+function ilog(m){const l=$('#iLog');const p=document.createElement('div');p.textContent=m;l.prepend(p)}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+$('#iStop').onclick=()=>{stop=true};
+$('#iFiles').addEventListener('change',async e=>{
+ const files=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,'es',{numeric:true}));e.target.value='';if(!files.length)return;
+ if(!db){toast('Falta configurar Firebase');return}
+ stop=false;$('#iStop').hidden=false;$('#iFiles').disabled=true;
+ const useName=$('#iName').checked,over=$('#iOver').checked,defCat=$('#iCat').value.trim(),reserved=new Set();
+ let done=0,skip=0,err=0;const upd=i=>{$('#iDone').textContent=done;$('#iSkip').textContent=skip;$('#iErr').textContent=err;$('#iBar').style.width=Math.round(i/files.length*100)+'%'};
+ $('#iStat').innerHTML='<b>Importando…</b>No cierres esta pestaña hasta que termine.';
+ for(let i=0;i<files.length&&!stop;i++){
+  const f=files[i];const base=f.name.replace(/\.[^.]+$/,'');let code=null;
+  if(useName){const k=base.match(/^([A-Z]{1,5})[\s_-]*(\d{3,8})(?!\d)/i);const m=base.match(/^0*(\d{1,6})(?!\d)/);if(k)code=normCode(k[1]+k[2]);else if(m)code='SAN'+m[1].padStart(5,'0')}
+  if(!code)code=nextCode(reserved);
+  let exists=items.has(docId(code))||reserved.has(code),nota='Archivo: '+f.name,rev=false;
+  if(exists&&!over){/* never skip: keep it under a numbered copy and flag it */
+   let n=2;while(items.has(docId(code+'-'+n))||reserved.has(code+'-'+n))n++;
+   nota=`El código ${code} ya existía; se subió como ${code}-${n} para revisar. `+nota;code=code+'-'+n;exists=false;rev=true;skip++;
+   ilog(`${f.name}: ${code.replace(/-\d+$/,'')} ya existía, se subió como ${code}`);
+  }
+  reserved.add(code);
+  const desc=base.replace(/^[A-Z]{1,5}[\s_-]*0*\d{3,8}/i,'').replace(/^0*\d{1,6}(?!\d)/,'').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
+  const o={code,desc,cat:defCat,tags:'',estado:'ok',nota,revisar:rev,blob:f,prev:exists?items.get(docId(code))||null:null};
+  try{await saveItem(o);done++}
+  catch(x){
+   if(x&&x.code==='resource_exhausted'){await wait(4000);try{await saveItem(o);done++}catch(y){err++;ilog(`${f.name}: ${y.message||y.code}`)}}
+   else if(x&&x.code==='quota_exceeded'){err++;ilog('La base llegó a su límite. Se detuvo.');break}
+   else{err++;ilog(`${f.name}: ${x.message||x.code}`)}
+  }
+  upd(i+1);
+ }
+ $('#iStop').hidden=true;$('#iFiles').disabled=false;
+ $('#iStat').innerHTML=`<b>${stop?'Importación detenida':'Importación terminada'}</b>${files.length} archivos seleccionados: ${done} subidos (${skip} con código repetido, marcados para revisar), ${err} con error${err?'. Vuelve a subir solo los que dicen error abajo':''}.`;
+});
+
+/* ---------- bulk describe ---------- */
+let descRunning=false,dStop=false;
+function dlog(m){const l=$('#dLog');const p=document.createElement('div');p.textContent=m;l.prepend(p)}
+$('#dStop').onclick=()=>{dStop=true;$('#dMsg').textContent='Se detiene al terminar el grupo actual…'};
+$('#dGo').onclick=async()=>{
+ if(!sample||descRunning)return;
+ const todo=list().filter(i=>!i.desc&&i.th);if(!todo.length)return;
+ descRunning=true;dStop=false;$('#dGo').disabled=true;$('#dStop').hidden=false;
+ const per=Math.max(1,Math.min(8,sampleMax||4));let done=0,fail=0;
+ for(let s=0;s<todo.length&&!dStop;s+=per){
+  const grp=todo.slice(s,s+per);
+  $('#dMsg').textContent=`Describiendo ${s+1} a ${s+grp.length} de ${todo.length}…`;
+  try{
+   const blobs=[];for(const it of grp)blobs.push(await getBlob(it.th));
+   const lst=grp.map((it,i)=>`Imagen ${i+1}: código ${it.code}, categoría ${it.cat||'sin categoría'}`).join('\n');
+   const r=await sample.json('Son diseños de cuadros en canvas de una tienda mexicana. Para cada imagen escribe en español de México una descripción corta y concreta (máximo 12 palabras), como se la dirías a quien arma los cuadros en el taller para que la reconozca: qué se ve (personaje, animal, objeto, lugar, figura religiosa), colores dominantes y fondo. Si es un personaje o lugar muy conocido, nómbralo. No inventes lo que no se ve.\n'+lst+'\nResponde solo un JSON array en el mismo orden: [{"code":"...","desc":"...","tags":["3 a 5 palabras clave en minúsculas"]}]',{images:blobs,modelTier:'quick'});
+   if(!Array.isArray(r))throw new Error('json');
+   for(let i=0;i<grp.length;i++){
+    const it=grp[i],a=r.find(x=>x&&String(x.code).toUpperCase()===it.code)||r[i];
+    if(!a||!a.desc){fail++;continue}
+    const cur=items.get(it.id);if(!cur||cur.desc)continue;
+    const tags=[...new Set([...(cur.tags||[]),...(Array.isArray(a.tags)?a.tags.map(t=>String(t).toLowerCase().trim()).filter(Boolean):[])])].slice(0,10);
+    await db.doc('disenos/'+it.id).update({desc:String(a.desc).trim().slice(0,160),tags,mod:Date.now()});done++;
+   }
+   dlog(`${grp.map(g=>g.code).join(', ')} listos`);
+  }catch(e){
+   if(['not_granted','sampling_disabled','images_unavailable','not_declared'].includes(e.code)){dlog('Claude no está disponible aquí.');break}
+   if(e.code==='rate_limited'){dlog('Se alcanzó el límite de uso de Claude. Intenta más tarde; sigue donde se quedó.');break}
+   fail+=grp.length;dlog(`Falló el grupo ${grp[0].code}…: ${e.code||e.message}`);
+  }
+  $('#dBar').style.width=Math.round(Math.min(todo.length,s+per)/todo.length*100)+'%';
+ }
+ descRunning=false;$('#dStop').hidden=true;$('#dMsg').textContent=`${done} descritos${fail?`, ${fail} sin descripción`:''}. Puedes volver a darle para los que falten.`;renderGrid();
+};
+
+/* ---------- csv ---------- */
+$('#csv').onclick=async()=>{
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const rows=[['codigo','descripcion','categoria','etiquetas','estado','notas'],...list().map(i=>[i.code,i.desc,i.cat,(i.tags||[]).join(', '),i.estado==='pendiente'?'pendiente':'con original',i.nota])];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='santino-codigos.csv';document.body.append(a);a.click();a.remove();
+};
+
+/* ---------- permissions ---------- */
+function applyPerm(){document.querySelectorAll('.w').forEach(el=>el.hidden=!canWrite);$('#mDel').hidden=!canWrite;route()}
+
+/* ---------- boot ---------- */
+route();renderGrid();
+(async()=>{
+ conn('Cargando catálogo…');
+ let base=[];
+ try{const r=await fetch('data/catalogo.json',{cache:'no-cache'});base=await r.json()}catch{conn('No se pudo cargar el catálogo. Revisa tu internet y recarga.');return}
+ baseMap=new Map(base.map(x=>[x.id,{...x,code:x.code||x.id}]));items=new Map(baseMap);loaded=true;conn('');renderAll();
+ const cfg=window.FIREBASE_CONFIG;
+ if(!window.firebase||!cfg||!cfg.apiKey||String(cfg.apiKey).startsWith('PEGA')){canWrite=false;applyPerm();conn('Modo solo consulta: falta configurar Firebase (ver LEEME.md).');return}
+ try{firebase.initializeApp(cfg);db=firebase.firestore()}catch(e){canWrite=false;applyPerm();conn('No se pudo iniciar Firebase. Revisa firebase-config.js.');return}
+ const t=setTimeout(()=>conn('Todavía no conecta con la base. Los cambios recientes pueden no verse.'),10000);
+ db.collection('disenos').onSnapshot(snap=>{
+  if(!snap.metadata.fromCache){clearTimeout(t);conn('')}
+  const m=new Map(baseMap);
+  for(const d of snap.docs){const x=d.data();if(x.borrado)m.delete(d.id);else m.set(d.id,{...x,id:d.id,code:x.code||d.id})}
+  items=m;renderAll();
+ },e=>{clearTimeout(t);conn('No se pudo conectar con la base ('+e.code+'). Revisa las reglas de Firestore.')});
+ applyPerm();
+})();
+}
+</script>
+</body>
+</html>
