@@ -334,7 +334,7 @@ const blobUrl=id=>id||'';
 const isAsset=()=>false;
 /* catalog images live packed in a few bundle files: "f/t/0.jpg#start-end" */
 const bundles=new Map(),urls=new Map();
-function bundle(p){if(!bundles.has(p))bundles.set(p,fetch(p).then(r=>{if(!r.ok)throw new Error('img');return r.blob()}).catch(e=>{bundles.delete(p);throw e}));return bundles.get(p)}
+function bundle(p){if(!bundles.has(p))bundles.set(p,fetch(p).then(r=>r.ok||!p.startsWith('b/')?r:fetch(p.slice(2))).then(r=>{if(!r.ok)throw new Error('img');return r.blob()}).catch(e=>{bundles.delete(p);throw e}));return bundles.get(p)}
 /* refs: "b/t0.jpg#start-end" (packed in the repo), "data:..." (thumbnail saved in Firestore), "fs:ID" (big image in Firestore) */
 async function getBlob(ref){
  if(!ref)throw new Error('sin imagen');
