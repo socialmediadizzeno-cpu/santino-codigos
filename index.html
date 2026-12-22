@@ -350,8 +350,14 @@ var __spreadValues = (a, b) => {
   return a;
 };
 var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
-{
-  let bundle2 = function(p) {
+(function() {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const blobUrl = (id) => id || "";
+  const isAsset = () => false;
+  const bundles = /* @__PURE__ */ new Map(), urls = /* @__PURE__ */ new Map();
+  function bundle(p) {
     if (!bundles.has(p)) bundles.set(p, fetch(p, { cache: "no-store" }).then((r) => r.ok || !p.startsWith("b/") ? r : fetch(p.slice(2), { cache: "no-store" })).then((r) => {
       if (!r.ok) throw new Error("HTTP " + r.status + " en " + p);
       return r.blob();
@@ -363,7 +369,30 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       throw e;
     }));
     return bundles.get(p);
-  }, refUrl2 = function(ref) {
+  }
+  async function getBlob(ref) {
+    if (!ref) throw new Error("sin imagen");
+    if (ref.includes("#")) {
+      const [p, r2] = ref.split("#");
+      const [a, b] = r2.split("-").map(Number);
+      return (await bundle(p)).slice(a, b, "image/jpeg");
+    }
+    if (ref.startsWith("fs:")) {
+      const s = await db.doc("imagenes/" + ref.slice(3)).get();
+      if (!s.exists) throw new Error("img");
+      ref = s.data().d;
+    }
+    const r = await fetch(ref);
+    if (!r.ok) throw new Error("img");
+    return r.blob();
+  }
+  const blobToData = (b) => new Promise((res, rej) => {
+    const f = new FileReader();
+    f.onload = () => res(f.result);
+    f.onerror = rej;
+    f.readAsDataURL(b);
+  });
+  function refUrl(ref) {
     if (ref.startsWith("data:")) return Promise.resolve(ref);
     if (!(ref.includes("#") || ref.startsWith("fs:"))) return Promise.resolve(ref);
     if (!urls.has(ref)) urls.set(ref, getBlob(ref).then((b) => URL.createObjectURL(b)).catch((e) => {
@@ -371,28 +400,42 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       throw e;
     }));
     return urls.get(ref);
-  }, hydrate2 = function(root) {
+  }
+  let hErr = 0;
+  function hydrate(root) {
     root.querySelectorAll("img[data-r]:not([src])").forEach((im) => {
-      refUrl2(im.dataset.r).then((u) => {
+      refUrl(im.dataset.r).then((u) => {
         im.src = u;
         im.onerror = () => {
-          if (!hErr++) conn2("La imagen lleg\xF3 pero no se pudo mostrar: " + im.dataset.r);
+          if (!hErr++) conn("La imagen lleg\xF3 pero no se pudo mostrar: " + im.dataset.r);
         };
       }).catch((e) => {
-        if (!hErr++) conn2("Error de im\xE1genes: " + (e && e.message || e));
+        if (!hErr++) conn("Error de im\xE1genes: " + (e && e.message || e));
       });
     });
-  }, toast2 = function(m) {
+  }
+  const docId = (c) => String(c).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/ /g, "_").replace(/[^A-Z0-9_-]/g, "_");
+  const numOf = (c) => {
+    const m = /(\d+)\D*$/.exec(c || "");
+    return m ? +m[1] : null;
+  };
+  const PAGE = 120;
+  let db = null, sample = null, sampleMax = 0, canWrite = true, loaded = false, baseMap = /* @__PURE__ */ new Map();
+  let items = /* @__PURE__ */ new Map(), cat = "", shown = PAGE, editing = null, altaBlob = null;
+  function toast(m) {
     const t = $("#toast");
     t.textContent = m;
     t.hidden = false;
-    clearTimeout(toast2.t);
-    toast2.t = setTimeout(() => t.hidden = true, 3200);
-  }, conn2 = function(m) {
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => t.hidden = true, 3200);
+  }
+  function conn(m) {
     const c = $("#conn");
     c.textContent = m || "";
     c.hidden = !m;
-  }, route2 = function() {
+  }
+  const views = ["buscar", "identificar", "alta", "pendientes", "importar"];
+  function route() {
     let v = location.hash.slice(1);
     if (!views.includes(v)) v = "buscar";
     if (!canWrite && (v === "alta" || v === "importar")) v = "buscar";
@@ -401,15 +444,18 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       if (a.dataset.v === v) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-    if (v === "alta" && !editing && !$("#aCode").value) $("#aCode").value = nextCode2();
-  }, normCode2 = function(s) {
+    if (v === "alta" && !editing && !$("#aCode").value) $("#aCode").value = nextCode();
+  }
+  window.addEventListener("hashchange", route);
+  function normCode(s) {
     s = String(s || "").toUpperCase().trim().replace(/\s+/g, " ");
     const t = s.replace(/[\s_-]/g, "");
     const m = t.match(/^(?:SAN)?0*(\d{1,4})$/);
     if (m) return "SAN" + m[1].padStart(5, "0");
     const k = t.match(/^([A-Z]{1,5})(\d{4,8})$/);
     return k ? k[1] + k[2] : s;
-  }, nextCode2 = function(extra) {
+  }
+  function nextCode(extra) {
     const used = /* @__PURE__ */ new Set();
     let mx = 0;
     const scan = (c) => {
@@ -424,7 +470,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     let n = mx + 1;
     while (used.has(n)) n++;
     return "SAN" + String(n).padStart(5, "0");
-  }, loadImg2 = function(blob) {
+  }
+  function loadImg(blob) {
     return new Promise((res, rej) => {
       const u = URL.createObjectURL(blob);
       const i = new Image();
@@ -432,7 +479,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       i.onerror = () => rej(new Error("No se pudo abrir la imagen (prueba con JPG o PNG)"));
       i.src = u;
     });
-  }, toCanvas2 = function(src, max, crop2, rot) {
+  }
+  function toCanvas(src, max, crop2, rot) {
     const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
     const k = crop2 || { x: 0, y: 0, w: 1, h: 1 };
     const cx = k.x * sw, cy = k.y * sh, cw = Math.max(1, k.w * sw), ch = Math.max(1, k.h * sh);
@@ -446,7 +494,9 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     x.rotate(r * Math.PI / 180);
     x.drawImage(src, cx, cy, cw, ch, -w / 2, -h / 2, w, h);
     return c;
-  }, pix2 = function(src, w, h) {
+  }
+  const toBlob = (c, q) => new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error("No se pudo preparar la imagen")), "image/jpeg", q));
+  function pix(src, w, h) {
     let cur = src, cw = src.width, ch = src.height;
     while (cw / 2 >= w * 2 && ch / 2 >= h * 2) {
       const n = document.createElement("canvas");
@@ -466,8 +516,9 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     x.imageSmoothingQuality = "high";
     x.drawImage(cur, 0, 0, w, h);
     return x.getImageData(0, 0, w, h).data;
-  }, sigOf2 = function(src) {
-    const a = pix2(src, 9, 8);
+  }
+  function sigOf(src) {
+    const a = pix(src, 9, 8);
     let bits = "";
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
       const i = (y * 9 + x) * 4, j = i + 4;
@@ -475,7 +526,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     }
     let d = "";
     for (let i = 0; i < 64; i += 4) d += parseInt(bits.slice(i, i + 4), 2).toString(16);
-    const N = 32, p = pix2(src, N, N), g = new Array(48).fill(0);
+    const N = 32, p = pix(src, N, N), g = new Array(48).fill(0);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const i = (y * N + x) * 4, cell = ((y >> 3) * 4 + (x >> 3)) * 3;
       g[cell] += p[i];
@@ -507,7 +558,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     }
     for (let k = 0; k < 16; k++) h[k] = +(h[k] / (tot || 1)).toFixed(3);
     return { d, g, h };
-  }, ham2 = function(a, b) {
+  }
+  function ham(a, b) {
     let n = 0;
     for (let i = 0; i < 16; i++) {
       let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
@@ -517,18 +569,23 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       }
     }
     return n;
-  }, score2 = function(q, t) {
+  }
+  function score(q, t) {
     if (!t || !t.d || !t.g || !t.h) return 0;
-    const hs = Math.max(0, 1 - ham2(q.d, t.d) / 32);
+    const hs = Math.max(0, 1 - ham(q.d, t.d) / 32);
     let e = 0;
     for (let i = 0; i < 48; i++) e += (q.g[i] - t.g[i]) ** 2;
     const gs = Math.max(0, 1 - Math.sqrt(e) / 8);
     let hi = 0;
     for (let i = 0; i < 16; i++) hi += Math.min(q.h[i], t.h[i]);
     return 0.35 * hs + 0.4 * gs + 0.25 * hi;
-  }, list2 = function() {
+  }
+  function list() {
     return [...items.values()].sort((a, b) => a.code < b.code ? -1 : 1);
-  }, lev12 = function(a, b) {
+  }
+  const SYN = { perro: ["perrito", "cachorro", "perros"], gato: ["gatito", "felino"], virgen: ["guadalupe", "maria", "guadalupana"], jesus: ["cristo", "jesucristo"], carro: ["auto", "coche", "automovil", "vehiculo"], coche: ["carro", "auto"], auto: ["carro", "coche"], moto: ["motocicleta"], flor: ["flores", "floral"], mar: ["playa", "oceano", "olas"], playa: ["mar"], nino: ["infantil", "ninos", "bebe"], bebe: ["infantil"], corazon: ["amor"], leon: ["leones", "felino"], mariposa: ["mariposas"], ciudad: ["ciudades", "edificios"], abstracto: ["abstractos", "abstracta"], dorado: ["oro", "dorada"], oro: ["dorado"], negro: ["negra"], rosa: ["rosas", "rosado"] };
+  const stem = (w) => w.length > 4 && w.endsWith("es") ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w;
+  function lev1(a, b) {
     if (Math.abs(a.length - b.length) > 1) return false;
     let i = 0, j = 0, d = 0;
     while (i < a.length && j < b.length) {
@@ -546,39 +603,47 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       }
     }
     return d + (a.length - i) + (b.length - j) <= 1;
-  }, toks2 = function(it) {
+  }
+  const tokCache = /* @__PURE__ */ new WeakMap();
+  function toks(it) {
     let t = tokCache.get(it);
     if (!t) {
       t = norm([it.code, it.desc, it.cat, (it.tags || []).join(" "), it.nota].join(" ")).split(/[^a-z0-9ñ]+/).filter(Boolean);
       tokCache.set(it, t);
     }
     return t;
-  }, wordHit2 = function(t, w) {
+  }
+  function wordHit(t, w) {
     const alts = [w, ...SYN[w] || [], ...SYN[stem(w)] || []].map(stem);
     return t.some((x) => {
       const sx = stem(x);
-      return alts.some((a) => sx.startsWith(a) || x.includes(a) || a.length >= 5 && !/\d/.test(a + x) && lev12(sx, a));
+      return alts.some((a) => sx.startsWith(a) || x.includes(a) || a.length >= 5 && !/\d/.test(a + x) && lev1(sx, a));
     });
-  }, codeMode2 = function(n) {
+  }
+  const codeKey = (c) => norm(c).replace(/[^a-z0-9]/g, "");
+  function codeMode(n) {
     const k = n.replace(/[\s_-]/g, "");
     if (/^\d+$/.test(k)) return { digits: k };
     if (/^[a-z]{1,5}\d*$/.test(k) && [...items.values()].some((it) => codeKey(it.code).startsWith(k))) return { prefix: k };
     return null;
-  }, matches2 = function(it, q) {
+  }
+  function matches(it, q) {
     if (!q) return true;
     const n = norm(q).trim();
     if (!n) return true;
-    const cm = codeMode2(n);
+    const cm = codeMode(n);
     if (cm && cm.prefix) return codeKey(it.code).startsWith(cm.prefix);
     if (cm && cm.digits) {
       const d = (/(\d+)\D*$/.exec(it.code) || [])[1] || "";
       return d.startsWith(cm.digits) || d.replace(/^0+/, "").startsWith(cm.digits.replace(/^0+/, "") || "0");
     }
-    const t = toks2(it);
-    return n.split(/\s+/).every((w) => wordHit2(t, w));
-  }, renderSug2 = function(all) {
+    const t = toks(it);
+    return n.split(/\s+/).every((w) => wordHit(t, w));
+  }
+  let simTo = null;
+  function renderSug(all) {
     const q = norm($("#q").value).trim(), last = q.split(/\s+/).pop() || "", box = $("#sug");
-    if (last.length < 2 || /^\d+$/.test(last) || simTo || codeMode2(q)) {
+    if (last.length < 2 || /^\d+$/.test(last) || simTo || codeMode(q)) {
       box.innerHTML = "";
       return;
     }
@@ -590,31 +655,48 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     }
     const top = [...cnt].sort((a, b) => b[1] - a[1]).slice(0, 8);
     box.innerHTML = top.map(([w, c]) => '<button type="button" data-w="'.concat(esc(w), '">').concat(esc(w), " <span>(").concat(c, ")</span></button>")).join("");
-  }, cardHTML2 = function(it) {
+  }
+  $("#sug").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-w]");
+    if (!b) return;
+    const parts = $("#q").value.trim().split(/\s+/);
+    parts[parts.length - 1] = b.dataset.w;
+    $("#q").value = parts.join(" ") + " ";
+    shown = PAGE;
+    renderGrid();
+    $("#q").focus();
+  });
+  $("#simX").onclick = () => {
+    simTo = null;
+    renderGrid();
+  };
+  function cardHTML(it) {
     const th = it.th ? '<img data-r="'.concat(esc(it.th), '" alt="">') : "Sin imagen";
     return '<button class="card" data-c="'.concat(esc(it.id), '"><span class="ph">').concat(th, '</span><span class="t"><span class="code">').concat(esc(it.code), '</span><span class="d">').concat(esc(it.desc || it.cat || "Sin descripci\xF3n"), "</span>").concat(it.estado === "pendiente" ? '<span class="tag">Pendiente</span>' : "").concat(it.revisar ? '<span class="tag rv">Revisar c\xF3digo</span>' : "", "</span></button>");
-  }, renderCats2 = function() {
-    const cs = [...new Set(list2().map((i) => i.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  }
+  function renderCats() {
+    const cs = [...new Set(list().map((i) => i.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
     $("#cats").innerHTML = ["", ...cs].map((c) => '<button class="chip" data-cat="'.concat(esc(c), '" aria-pressed="').concat(c === cat, '">').concat(esc(c || "Todas"), "</button>")).join("");
     $("#catList").innerHTML = cs.map((c) => '<option value="'.concat(esc(c), '">')).join("");
-  }, renderGrid2 = function() {
+  }
+  function renderGrid() {
     var _a;
     const q = $("#q").value;
-    const all = list2();
+    const all = list();
     let f;
     if (simTo && ((_a = items.get(simTo)) == null ? void 0 : _a.sig)) {
       const base = items.get(simTo);
-      f = all.filter((i) => i.sig && i.id !== simTo).map((i) => [i, score2(base.sig, i.sig)]).sort((a, b) => b[1] - a[1]).slice(0, 48).map((x) => x[0]);
+      f = all.filter((i) => i.sig && i.id !== simTo).map((i) => [i, score(base.sig, i.sig)]).sort((a, b) => b[1] - a[1]).slice(0, 48).map((x) => x[0]);
       f.unshift(base);
       $("#simBar").hidden = false;
       $("#simTxt").textContent = "Parecidos a ".concat(base.code);
     } else {
       simTo = null;
       $("#simBar").hidden = true;
-      f = all.filter((i) => (!cat || i.cat === cat) && matches2(i, q));
+      f = all.filter((i) => (!cat || i.cat === cat) && matches(i, q));
     }
     lastF = f;
-    renderSug2(all);
+    renderSug(all);
     $("#zipDl").hidden = !(q.trim() || cat || simTo) || !f.length;
     const filtered = !!(q.trim() || cat || simTo);
     $("#bulk").hidden = !canWrite || !filtered || !f.length;
@@ -623,17 +705,17 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       const n = +q.trim();
       f.sort((a, b) => (numOf(a.code) === n ? 0 : 1) - (numOf(b.code) === n ? 0 : 1) || (a.code < b.code ? -1 : 1));
     }
-    $("#grid").innerHTML = f.slice(0, shown).map(cardHTML2).join("");
-    hydrate2($("#grid"));
+    $("#grid").innerHTML = f.slice(0, shown).map(cardHTML).join("");
+    hydrate($("#grid"));
     $("#more").hidden = f.length <= shown;
     $("#cnt").textContent = simTo ? "".concat(f.length - 1, " dise\xF1os m\xE1s parecidos, del m\xE1s al menos") : loaded || all.length ? q || cat ? "".concat(f.length, " de ").concat(all.length, " dise\xF1os") : "".concat(all.length, " dise\xF1os") : "Cargando\u2026";
     $("#emptyAll").hidden = !(loaded && all.length === 0 && canWrite);
     const p = all.filter((i) => i.estado === "pendiente"), rv = all.filter((i) => i.revisar);
-    $("#pgrid").innerHTML = p.map(cardHTML2).join("");
-    hydrate2($("#pgrid"));
+    $("#pgrid").innerHTML = p.map(cardHTML).join("");
+    hydrate($("#pgrid"));
     $("#pEmpty").hidden = p.length > 0;
-    $("#rgrid").innerHTML = rv.map(cardHTML2).join("");
-    hydrate2($("#rgrid"));
+    $("#rgrid").innerHTML = rv.map(cardHTML).join("");
+    hydrate($("#rgrid"));
     $("#rWrap").hidden = !rv.length;
     $("#rN").textContent = rv.length;
     $("#nTot").textContent = all.length;
@@ -641,198 +723,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     const nd = all.filter((i) => !i.desc && i.th).length;
     $("#dN").textContent = nd;
     $("#dGo").disabled = !nd || !sample || descRunning;
-  }, renderAll2 = function() {
-    cancelAnimationFrame(rt);
-    rt = requestAnimationFrame(() => {
-      renderCats2();
-      renderGrid2();
-    });
-  }, openItem2 = function(id) {
-    const it = items.get(id);
-    if (!it) return;
-    mItem = it;
-    delArm = false;
-    $("#mDel").textContent = "Eliminar";
-    $("#mSrc").textContent = it.src || "\u2014";
-    {
-      const m = /^([^,]+),\s*p[aá]g\.\s*(\d+)/i.exec(it.src || "");
-      const a = $("#mPdf");
-      if (m) {
-        a.href = "catalogos/" + m[1].normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim() + ".pdf#page=" + m[2];
-        a.hidden = false;
-      } else a.hidden = true;
-    }
-    $("#mIm").innerHTML = it.img || it.th ? '<img data-r="'.concat(esc(it.img || it.th), '" alt="">') : '<span style="color:#aaa">Sin imagen</span>';
-    hydrate2($("#mIm"));
-    $("#mCode").textContent = it.code;
-    $("#mDesc").textContent = it.desc || "Sin descripci\xF3n";
-    $("#mCat").textContent = it.cat || "\u2014";
-    $("#mTags").textContent = (it.tags || []).join(", ") || "\u2014";
-    $("#mEst").textContent = it.estado === "pendiente" ? "Pendiente: falta imagen original" : "Con imagen original";
-    $("#mNota").textContent = (it.revisar ? "Revisar c\xF3digo. " : "") + (it.nota || "") || "\u2014";
-    $("#ov").hidden = false;
-    $("#mCopy").focus();
-  }, closeM2 = function() {
-    $("#ov").hidden = true;
-    mItem = null;
-  }, saveBlob2 = function(blob, name) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4e3);
-  }, setPrev2 = function(blob) {
-    altaBlob = blob;
-    const p = $("#aPrev");
-    if (!blob) {
-      p.textContent = "Sin imagen";
-      return;
-    }
-    const u = URL.createObjectURL(blob);
-    p.innerHTML = "";
-    const i = new Image();
-    i.src = u;
-    i.alt = "Vista previa";
-    p.append(i);
-  }, resetAlta2 = function() {
-    editing = null;
-    altaBlob = null;
-    $("#altaF").reset();
-    $("#altaTitle").textContent = "Dar de alta un dise\xF1o";
-    $("#aCode").value = nextCode2();
-    $("#aCode").readOnly = false;
-    $("#aCodeHint").textContent = "Te propongo el siguiente libre. Puedes cambiarlo.";
-    $("#aErr").hidden = true;
-    setPrev2(null);
-    $("#aiDescMsg").textContent = "";
-  }, startEdit2 = function(it) {
-    resetAlta2();
-    editing = it;
-    $("#altaTitle").textContent = "Editar " + it.code;
-    $("#aCode").value = it.code;
-    $("#aCodeHint").textContent = "Si cambias el c\xF3digo, se mueve el dise\xF1o al nuevo.";
-    $("#aDesc").value = it.desc || "";
-    $("#aCat").value = it.cat || "";
-    $("#aTags").value = (it.tags || []).join(", ");
-    $("#aNota").value = it.nota || "";
-    document.querySelector("input[name=est][value=".concat(it.estado === "pendiente" ? "pendiente" : "ok", "]")).checked = true;
-    $("#aRev").checked = !!it.revisar;
-    const p = $("#aPrev");
-    if (it.img || it.th) {
-      p.innerHTML = "";
-      const i = new Image();
-      i.alt = "Imagen actual";
-      refUrl2(it.img || it.th).then((u) => i.src = u).catch(() => {
-      });
-      p.append(i);
-    }
-    location.hash = "alta";
-  }, placeBox2 = function() {
-    const b = $("#box");
-    b.style.left = crop.x * 100 + "%";
-    b.style.top = crop.y * 100 + "%";
-    b.style.width = crop.w * 100 + "%";
-    b.style.height = crop.h * 100 + "%";
-  }, queryCanvas2 = function() {
-    return toCanvas2(qImg, 900, crop, rotQ);
-  }, runMatch2 = function() {
-    if (!qImg) return;
-    const base = toCanvas2(qImg, 400, crop, rotQ);
-    const sigs = [0, 90, 180, 270].map((r) => sigOf2(r ? toCanvas2(base, 400, null, r) : base));
-    const sc = list2().filter((i) => i.sig).map((i) => ({ it: i, s: Math.max(...sigs.map((q) => score2(q, i.sig))) })).sort((a, b) => b.s - a.s);
-    qTop = sc.slice(0, 6);
-    const best = qTop[0];
-    let v;
-    if (!items.size) v = '<div class="verdict no"><b>La base est\xE1 vac\xEDa</b>Primero hay que importar el cat\xE1logo.</div>';
-    else if (best && best.s >= 0.78) v = '<div class="verdict hi"><b>Es muy probable que sea '.concat(esc(best.it.code), "</b>Revisa que la imagen coincida antes de usar el c\xF3digo.</div>");
-    else if (best && best.s >= 0.62) v = '<div class="verdict"><b>Hay opciones parecidas</b>Revisa la lista. Si ninguna es, probablemente no tiene c\xF3digo.</div>';
-    else v = '<div class="verdict no"><b>Parece que no est\xE1 en el cat\xE1logo</b>Revisa la lista por si acaso, o recorta mejor la foto.</div>';
-    $("#qOut").innerHTML = v;
-    $("#qRes").innerHTML = qTop.map(({ it, s }) => {
-      const p = Math.round(s * 100);
-      return '<button class="r" data-c="'.concat(esc(it.id), '">').concat(it.th ? '<img data-r="'.concat(esc(it.th), '" alt="">') : '<span class="ph"></span>', '<span><span class="code">').concat(esc(it.code), '</span><span class="d">').concat(esc(it.desc || "Sin descripci\xF3n"), '</span><span class="meter"><i style="width:').concat(p, '%"></i></span></span><span class="pct">').concat(p, "%</span></button>");
-    }).join("");
-    hydrate2($("#qRes"));
-    $("#aiBox").hidden = !(sample && qTop.length);
-    $("#aiOut").textContent = "Claude compara la foto con las opciones de arriba y te dice cu\xE1l es.";
-    $("#qNew").hidden = !canWrite;
-  }, ilog2 = function(m) {
-    const l = $("#iLog");
-    const p = document.createElement("div");
-    p.textContent = m;
-    l.prepend(p);
-  }, dlog2 = function(m) {
-    const l = $("#dLog");
-    const p = document.createElement("div");
-    p.textContent = m;
-    l.prepend(p);
-  }, applyPerm2 = function() {
-    document.querySelectorAll(".w").forEach((el) => el.hidden = !canWrite);
-    $("#mDel").hidden = !canWrite;
-    route2();
-  };
-  var bundle = bundle2, refUrl = refUrl2, hydrate = hydrate2, toast = toast2, conn = conn2, route = route2, normCode = normCode2, nextCode = nextCode2, loadImg = loadImg2, toCanvas = toCanvas2, pix = pix2, sigOf = sigOf2, ham = ham2, score = score2, list = list2, lev1 = lev12, toks = toks2, wordHit = wordHit2, codeMode = codeMode2, matches = matches2, renderSug = renderSug2, cardHTML = cardHTML2, renderCats = renderCats2, renderGrid = renderGrid2, renderAll = renderAll2, openItem = openItem2, closeM = closeM2, saveBlob = saveBlob2, setPrev = setPrev2, resetAlta = resetAlta2, startEdit = startEdit2, placeBox = placeBox2, queryCanvas = queryCanvas2, runMatch = runMatch2, ilog = ilog2, dlog = dlog2, applyPerm = applyPerm2;
-  const $ = (s) => document.querySelector(s);
-  const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const blobUrl = (id) => id || "";
-  const isAsset = () => false;
-  const bundles = /* @__PURE__ */ new Map(), urls = /* @__PURE__ */ new Map();
-  async function getBlob(ref) {
-    if (!ref) throw new Error("sin imagen");
-    if (ref.includes("#")) {
-      const [p, r2] = ref.split("#");
-      const [a, b] = r2.split("-").map(Number);
-      return (await bundle2(p)).slice(a, b, "image/jpeg");
-    }
-    if (ref.startsWith("fs:")) {
-      const s = await db.doc("imagenes/" + ref.slice(3)).get();
-      if (!s.exists) throw new Error("img");
-      ref = s.data().d;
-    }
-    const r = await fetch(ref);
-    if (!r.ok) throw new Error("img");
-    return r.blob();
   }
-  const blobToData = (b) => new Promise((res, rej) => {
-    const f = new FileReader();
-    f.onload = () => res(f.result);
-    f.onerror = rej;
-    f.readAsDataURL(b);
-  });
-  let hErr = 0;
-  const docId = (c) => String(c).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/ /g, "_").replace(/[^A-Z0-9_-]/g, "_");
-  const numOf = (c) => {
-    const m = /(\d+)\D*$/.exec(c || "");
-    return m ? +m[1] : null;
-  };
-  const PAGE = 120;
-  let db = null, sample = null, sampleMax = 0, canWrite = true, loaded = false, baseMap = /* @__PURE__ */ new Map();
-  let items = /* @__PURE__ */ new Map(), cat = "", shown = PAGE, editing = null, altaBlob = null;
-  const views = ["buscar", "identificar", "alta", "pendientes", "importar"];
-  window.addEventListener("hashchange", route2);
-  const toBlob = (c, q) => new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error("No se pudo preparar la imagen")), "image/jpeg", q));
-  const SYN = { perro: ["perrito", "cachorro", "perros"], gato: ["gatito", "felino"], virgen: ["guadalupe", "maria", "guadalupana"], jesus: ["cristo", "jesucristo"], carro: ["auto", "coche", "automovil", "vehiculo"], coche: ["carro", "auto"], auto: ["carro", "coche"], moto: ["motocicleta"], flor: ["flores", "floral"], mar: ["playa", "oceano", "olas"], playa: ["mar"], nino: ["infantil", "ninos", "bebe"], bebe: ["infantil"], corazon: ["amor"], leon: ["leones", "felino"], mariposa: ["mariposas"], ciudad: ["ciudades", "edificios"], abstracto: ["abstractos", "abstracta"], dorado: ["oro", "dorada"], oro: ["dorado"], negro: ["negra"], rosa: ["rosas", "rosado"] };
-  const stem = (w) => w.length > 4 && w.endsWith("es") ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w;
-  const tokCache = /* @__PURE__ */ new WeakMap();
-  const codeKey = (c) => norm(c).replace(/[^a-z0-9]/g, "");
-  let simTo = null;
-  $("#sug").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-w]");
-    if (!b) return;
-    const parts = $("#q").value.trim().split(/\s+/);
-    parts[parts.length - 1] = b.dataset.w;
-    $("#q").value = parts.join(" ") + " ";
-    shown = PAGE;
-    renderGrid2();
-    $("#q").focus();
-  });
-  $("#simX").onclick = () => {
-    simTo = null;
-    renderGrid2();
-  };
   let lastF = [];
   async function saveTags(it, tags) {
     if (!db) throw new Error("sin base");
@@ -874,53 +765,99 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   });
   $("#bulkDel").onclick = () => bulkTag(false);
   let rt = 0;
+  function renderAll() {
+    cancelAnimationFrame(rt);
+    rt = requestAnimationFrame(() => {
+      renderCats();
+      renderGrid();
+    });
+  }
   $("#q").addEventListener("input", () => {
     shown = PAGE;
     simTo = null;
     if (location.hash && location.hash !== "#buscar") location.hash = "buscar";
-    renderGrid2();
+    renderGrid();
   });
   $("#cats").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
     if (!b) return;
     cat = b.dataset.cat;
     shown = PAGE;
-    renderCats2();
-    renderGrid2();
+    renderCats();
+    renderGrid();
   });
   $("#moreBtn").addEventListener("click", () => {
     shown += PAGE;
-    renderGrid2();
+    renderGrid();
   });
   document.addEventListener("click", (e) => {
     const c = e.target.closest("[data-c]");
-    if (c) openItem2(c.dataset.c);
+    if (c) openItem(c.dataset.c);
   });
   let mItem = null, delArm = false;
-  $("#mClose").onclick = closeM2;
+  function openItem(id) {
+    const it = items.get(id);
+    if (!it) return;
+    mItem = it;
+    delArm = false;
+    $("#mDel").textContent = "Eliminar";
+    $("#mSrc").textContent = it.src || "\u2014";
+    {
+      const m = /^([^,]+),\s*p[aá]g\.\s*(\d+)/i.exec(it.src || "");
+      const a = $("#mPdf");
+      if (m) {
+        a.href = "catalogos/" + m[1].normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim() + ".pdf#page=" + m[2];
+        a.hidden = false;
+      } else a.hidden = true;
+    }
+    $("#mIm").innerHTML = it.img || it.th ? '<img data-r="'.concat(esc(it.img || it.th), '" alt="">') : '<span style="color:#aaa">Sin imagen</span>';
+    hydrate($("#mIm"));
+    $("#mCode").textContent = it.code;
+    $("#mDesc").textContent = it.desc || "Sin descripci\xF3n";
+    $("#mCat").textContent = it.cat || "\u2014";
+    $("#mTags").textContent = (it.tags || []).join(", ") || "\u2014";
+    $("#mEst").textContent = it.estado === "pendiente" ? "Pendiente: falta imagen original" : "Con imagen original";
+    $("#mNota").textContent = (it.revisar ? "Revisar c\xF3digo. " : "") + (it.nota || "") || "\u2014";
+    $("#ov").hidden = false;
+    $("#mCopy").focus();
+  }
+  function closeM() {
+    $("#ov").hidden = true;
+    mItem = null;
+  }
+  $("#mClose").onclick = closeM;
   $("#ov").addEventListener("click", (e) => {
-    if (e.target.id === "ov") closeM2();
+    if (e.target.id === "ov") closeM();
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !$("#ov").hidden) closeM2();
+    if (e.key === "Escape" && !$("#ov").hidden) closeM();
   });
   $("#mCopy").onclick = async () => {
     try {
       await navigator.clipboard.writeText(mItem.code);
-      toast2("Copiado: " + mItem.code);
+      toast("Copiado: " + mItem.code);
     } catch (e) {
-      toast2(mItem.code);
+      toast(mItem.code);
     }
   };
+  function saveBlob(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4e3);
+  }
   const fileName = (c) => String(c).replace(/[^A-Za-z0-9 _-]/g, "").trim() + ".jpg";
   $("#mDl").onclick = async () => {
     const it = mItem, b = $("#mDl");
     b.disabled = true;
     b.textContent = "Descargando\u2026";
     try {
-      saveBlob2(await getBlob(it.img || it.th), fileName(it.code));
+      saveBlob(await getBlob(it.img || it.th), fileName(it.code));
     } catch (e) {
-      toast2("No se pudo: " + (e && e.message || e) + " \xB7 " + (it.img || it.th));
+      toast("No se pudo: " + (e && e.message || e) + " \xB7 " + (it.img || it.th));
     } finally {
       b.disabled = false;
       b.textContent = "Descargar imagen";
@@ -956,9 +893,9 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       }
       b.textContent = "Comprimiendo\u2026";
       const q = norm($("#q").value).trim().replace(/[^a-z0-9]+/g, "-") || norm(cat || "santino").replace(/[^a-z0-9]+/g, "-");
-      saveBlob2(await z.generateAsync({ type: "blob", compression: "STORE" }), "santino-".concat(q, ".zip"));
+      saveBlob(await z.generateAsync({ type: "blob", compression: "STORE" }), "santino-".concat(q, ".zip"));
     } catch (e) {
-      toast2("No se pudo armar el .zip");
+      toast("No se pudo armar el .zip");
     } finally {
       b.disabled = false;
       b.textContent = "Descargar im\xE1genes de esta b\xFAsqueda (.zip)";
@@ -966,20 +903,20 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   };
   $("#mEdit").onclick = () => {
     const it = mItem;
-    closeM2();
-    startEdit2(it);
+    closeM();
+    startEdit(it);
   };
   $("#mSim").onclick = () => {
     const it = mItem;
     if (!it.sig) {
-      toast2("Este dise\xF1o no tiene huella visual");
+      toast("Este dise\xF1o no tiene huella visual");
       return;
     }
-    closeM2();
+    closeM();
     simTo = it.id;
     location.hash = "buscar";
-    route2();
-    renderGrid2();
+    route();
+    renderGrid();
     window.scrollTo(0, 0);
   };
   $("#mDel").onclick = async () => {
@@ -993,14 +930,14 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       await db.doc("disenos/" + it.id).set({ borrado: true, mod: Date.now() });
       if (String(it.img || "").startsWith("fs:")) db.doc("imagenes/" + it.img.slice(3)).delete().catch(() => {
       });
-      toast2(it.code + " eliminado");
-      closeM2();
+      toast(it.code + " eliminado");
+      closeM();
     } catch (e) {
-      toast2("No se pudo eliminar: " + (e.message || e.code));
+      toast("No se pudo eliminar: " + (e.message || e.code));
     }
   };
   async function saveItem(o) {
-    const code = normCode2(o.code);
+    const code = normCode(o.code);
     if (!code) throw new Error("Pon un c\xF3digo");
     const id = docId(code);
     if (!id.replace(/_/g, "")) throw new Error("Ese c\xF3digo no es v\xE1lido");
@@ -1011,14 +948,14 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     }
     let img = (prev == null ? void 0 : prev.img) || null, th = (prev == null ? void 0 : prev.th) || null, sig = (prev == null ? void 0 : prev.sig) || null;
     if (o.blob) {
-      const im = await loadImg2(o.blob);
-      const big = toCanvas2(im, 1e3);
-      sig = sigOf2(toCanvas2(im, 360));
+      const im = await loadImg(o.blob);
+      const big = toCanvas(im, 1e3);
+      sig = sigOf(toCanvas(im, 360));
       const r = await db.collection("imagenes").add({ d: await blobToData(await toBlob(big, 0.8)) });
       if (String((prev == null ? void 0 : prev.img) || "").startsWith("fs:")) db.doc("imagenes/" + prev.img.slice(3)).delete().catch(() => {
       });
       img = "fs:" + r.id;
-      th = toCanvas2(im, 300).toDataURL("image/jpeg", 0.75);
+      th = toCanvas(im, 300).toDataURL("image/jpeg", 0.75);
     }
     const tags = Array.isArray(o.tags) ? o.tags : String(o.tags || "").split(",").map((s) => s.trim()).filter(Boolean);
     const now = Date.now();
@@ -1028,15 +965,64 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     if (prev && prev.id !== id) await db.doc("disenos/" + prev.id).set({ borrado: true, mod: now });
     return code;
   }
+  function setPrev(blob) {
+    altaBlob = blob;
+    const p = $("#aPrev");
+    if (!blob) {
+      p.textContent = "Sin imagen";
+      return;
+    }
+    const u = URL.createObjectURL(blob);
+    p.innerHTML = "";
+    const i = new Image();
+    i.src = u;
+    i.alt = "Vista previa";
+    p.append(i);
+  }
+  function resetAlta() {
+    editing = null;
+    altaBlob = null;
+    $("#altaF").reset();
+    $("#altaTitle").textContent = "Dar de alta un dise\xF1o";
+    $("#aCode").value = nextCode();
+    $("#aCode").readOnly = false;
+    $("#aCodeHint").textContent = "Te propongo el siguiente libre. Puedes cambiarlo.";
+    $("#aErr").hidden = true;
+    setPrev(null);
+    $("#aiDescMsg").textContent = "";
+  }
+  function startEdit(it) {
+    resetAlta();
+    editing = it;
+    $("#altaTitle").textContent = "Editar " + it.code;
+    $("#aCode").value = it.code;
+    $("#aCodeHint").textContent = "Si cambias el c\xF3digo, se mueve el dise\xF1o al nuevo.";
+    $("#aDesc").value = it.desc || "";
+    $("#aCat").value = it.cat || "";
+    $("#aTags").value = (it.tags || []).join(", ");
+    $("#aNota").value = it.nota || "";
+    document.querySelector("input[name=est][value=".concat(it.estado === "pendiente" ? "pendiente" : "ok", "]")).checked = true;
+    $("#aRev").checked = !!it.revisar;
+    const p = $("#aPrev");
+    if (it.img || it.th) {
+      p.innerHTML = "";
+      const i = new Image();
+      i.alt = "Imagen actual";
+      refUrl(it.img || it.th).then((u) => i.src = u).catch(() => {
+      });
+      p.append(i);
+    }
+    location.hash = "alta";
+  }
   for (const id of ["#aFile", "#aCam"]) $(id).addEventListener("change", (e) => {
     const f = e.target.files[0];
     if (f) {
-      setPrev2(f);
+      setPrev(f);
       if (editing && editing.estado === "pendiente" && id === "#aFile") document.querySelector("input[name=est][value=ok]").checked = true;
     }
     e.target.value = "";
   });
-  $("#aCancel").onclick = resetAlta2;
+  $("#aCancel").onclick = resetAlta;
   $("#altaF").addEventListener("submit", async (e) => {
     e.preventDefault();
     const b = $("#aSave");
@@ -1046,11 +1032,11 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     try {
       if (!editing && !altaBlob) throw new Error("Sube la imagen o una foto del impreso");
       const code = await saveItem({ code: $("#aCode").value, desc: $("#aDesc").value, cat: $("#aCat").value, tags: $("#aTags").value, nota: $("#aNota").value, estado: document.querySelector("input[name=est]:checked").value, revisar: $("#aRev").checked, blob: altaBlob, prev: editing });
-      toast2("Guardado como " + code);
-      resetAlta2();
+      toast("Guardado como " + code);
+      resetAlta();
       location.hash = "buscar";
       $("#q").value = code;
-      renderGrid2();
+      renderGrid();
     } catch (err) {
       $("#aErr").textContent = err.code === "quota_exceeded" ? "La base est\xE1 llena. Av\xEDsale a Miguel." : err.message || "No se pudo guardar";
       $("#aErr").hidden = false;
@@ -1068,7 +1054,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     const b = $("#aiDesc");
     b.disabled = true;
     $("#aiDescMsg").textContent = "Viendo la imagen\u2026";
-    const cats = [...new Set(list2().map((i) => i.cat).filter(Boolean))];
+    const cats = [...new Set(list().map((i) => i.cat).filter(Boolean))];
     try {
       const r = await sample.json('Esta es la imagen de un dise\xF1o de cuadro en canvas de una tienda mexicana. Descr\xEDbela en espa\xF1ol de M\xE9xico en una frase corta y concreta, como se la explicar\xEDas a quien arma los cuadros en el taller para que la reconozca (personajes, objetos, colores dominantes, fondo). No inventes nombres que no se vean. Responde solo JSON: {"desc":"...","cat":"...","tags":["..."]}. cat: una categor\xEDa corta' + (cats.length ? ", de preferencia una de estas si aplica: " + cats.join(", ") : "") + ". tags: de 3 a 6 palabras clave en min\xFAsculas.", { images: [src], modelTier: "quick" });
       if (r && r.desc) {
@@ -1091,7 +1077,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   async function takeQ(f) {
     if (!f) return;
     try {
-      qImg = await loadImg2(f);
+      qImg = await loadImg(f);
       qBlob = f;
       rotQ = 0;
       crop = { x: 0.05, y: 0.05, w: 0.9, h: 0.9 };
@@ -1099,10 +1085,10 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       $("#qDrop").hidden = true;
       $("#qStage").hidden = false;
       $("#qimg").style.transform = "";
-      placeBox2();
-      runMatch2();
+      placeBox();
+      runMatch();
     } catch (e) {
-      toast2(e.message);
+      toast(e.message);
     }
   }
   for (const id of ["#qCam", "#qFile"]) $(id).addEventListener("change", (e) => {
@@ -1121,9 +1107,16 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   };
   $("#rot").onclick = () => {
     rotQ = (rotQ + 90) % 360;
-    runMatch2();
-    toast2("Girada " + rotQ + "\xB0");
+    runMatch();
+    toast("Girada " + rotQ + "\xB0");
   };
+  function placeBox() {
+    const b = $("#box");
+    b.style.left = crop.x * 100 + "%";
+    b.style.top = crop.y * 100 + "%";
+    b.style.width = crop.w * 100 + "%";
+    b.style.height = crop.h * 100 + "%";
+  }
   {
     let drag = null;
     const wrap = $("#cropwrap");
@@ -1156,16 +1149,41 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         if (drag.h.includes("s")) c.h = Math.min(Math.max(mn, c.h + dy), 1 - c.y);
       }
       crop = c;
-      placeBox2();
+      placeBox();
     });
     const end = () => {
       if (drag) {
         drag = null;
-        runMatch2();
+        runMatch();
       }
     };
     wrap.addEventListener("pointerup", end);
     wrap.addEventListener("pointercancel", end);
+  }
+  function queryCanvas() {
+    return toCanvas(qImg, 900, crop, rotQ);
+  }
+  function runMatch() {
+    if (!qImg) return;
+    const base = toCanvas(qImg, 400, crop, rotQ);
+    const sigs = [0, 90, 180, 270].map((r) => sigOf(r ? toCanvas(base, 400, null, r) : base));
+    const sc = list().filter((i) => i.sig).map((i) => ({ it: i, s: Math.max(...sigs.map((q) => score(q, i.sig))) })).sort((a, b) => b.s - a.s);
+    qTop = sc.slice(0, 6);
+    const best = qTop[0];
+    let v;
+    if (!items.size) v = '<div class="verdict no"><b>La base est\xE1 vac\xEDa</b>Primero hay que importar el cat\xE1logo.</div>';
+    else if (best && best.s >= 0.78) v = '<div class="verdict hi"><b>Es muy probable que sea '.concat(esc(best.it.code), "</b>Revisa que la imagen coincida antes de usar el c\xF3digo.</div>");
+    else if (best && best.s >= 0.62) v = '<div class="verdict"><b>Hay opciones parecidas</b>Revisa la lista. Si ninguna es, probablemente no tiene c\xF3digo.</div>';
+    else v = '<div class="verdict no"><b>Parece que no est\xE1 en el cat\xE1logo</b>Revisa la lista por si acaso, o recorta mejor la foto.</div>';
+    $("#qOut").innerHTML = v;
+    $("#qRes").innerHTML = qTop.map(({ it, s }) => {
+      const p = Math.round(s * 100);
+      return '<button class="r" data-c="'.concat(esc(it.id), '">').concat(it.th ? '<img data-r="'.concat(esc(it.th), '" alt="">') : '<span class="ph"></span>', '<span><span class="code">').concat(esc(it.code), '</span><span class="d">').concat(esc(it.desc || "Sin descripci\xF3n"), '</span><span class="meter"><i style="width:').concat(p, '%"></i></span></span><span class="pct">').concat(p, "%</span></button>");
+    }).join("");
+    hydrate($("#qRes"));
+    $("#aiBox").hidden = !(sample && qTop.length);
+    $("#aiOut").textContent = "Claude compara la foto con las opciones de arriba y te dice cu\xE1l es.";
+    $("#qNew").hidden = !canWrite;
   }
   $("#aiBtn").onclick = async () => {
     const b = $("#aiBtn");
@@ -1174,7 +1192,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     try {
       const n = Math.max(0, Math.min(qTop.length, (sampleMax || 6) - 1, 5));
       const cand = qTop.slice(0, n);
-      const blobs = [await toBlob(queryCanvas2(), 0.85)];
+      const blobs = [await toBlob(queryCanvas(), 0.85)];
       for (const c of cand) blobs.push(await getBlob(c.it.th));
       const lines = cand.map((c, i) => "Imagen ".concat(i + 2, ": c\xF3digo ").concat(c.it.code)).join("\n");
       const r = await sample.json("La imagen 1 es una foto de un cuadro impreso en canvas: puede verse en \xE1ngulo, con reflejos, sombras, girada o con bordes de la mesa. Las dem\xE1s son dise\xF1os digitales del cat\xE1logo:\n" + lines + '\n\xBFCu\xE1l es exactamente el mismo dise\xF1o que la imagen 1? F\xEDjate en la composici\xF3n y los elementos, no solo en los colores. Si ninguna es el mismo dise\xF1o, match es null. Responde solo JSON: {"match":"C\xD3DIGO o null","confianza":"alta|media|baja","por_que":"una frase corta en espa\xF1ol"}', { images: blobs, modelTier: "default" });
@@ -1193,9 +1211,9 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   };
   $("#qAlta").onclick = async () => {
     if (!qImg) return;
-    resetAlta2();
+    resetAlta();
     try {
-      setPrev2(await toBlob(queryCanvas2(), 0.88));
+      setPrev(await toBlob(queryCanvas(), 0.88));
     } catch (e) {
     }
     document.querySelector("input[name=est][value=pendiente]").checked = true;
@@ -1204,6 +1222,12 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     $("#aDesc").focus();
   };
   let stop = false;
+  function ilog(m) {
+    const l = $("#iLog");
+    const p = document.createElement("div");
+    p.textContent = m;
+    l.prepend(p);
+  }
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   $("#iStop").onclick = () => {
     stop = true;
@@ -1213,7 +1237,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     e.target.value = "";
     if (!files.length) return;
     if (!db) {
-      toast2("Falta configurar Firebase");
+      toast("Falta configurar Firebase");
       return;
     }
     stop = false;
@@ -1235,10 +1259,10 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       if (useName) {
         const k = base.match(/^([A-Z]{1,5})[\s_-]*(\d{3,8})(?!\d)/i);
         const m = base.match(/^0*(\d{1,6})(?!\d)/);
-        if (k) code = normCode2(k[1] + k[2]);
+        if (k) code = normCode(k[1] + k[2]);
         else if (m) code = "SAN" + m[1].padStart(5, "0");
       }
-      if (!code) code = nextCode2(reserved);
+      if (!code) code = nextCode(reserved);
       let exists = items.has(docId(code)) || reserved.has(code), nota = "Archivo: " + f.name, rev = false;
       if (exists && !over) {
         let n = 2;
@@ -1248,7 +1272,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         exists = false;
         rev = true;
         skip++;
-        ilog2("".concat(f.name, ": ").concat(code.replace(/-\d+$/, ""), " ya exist\xEDa, se subi\xF3 como ").concat(code));
+        ilog("".concat(f.name, ": ").concat(code.replace(/-\d+$/, ""), " ya exist\xEDa, se subi\xF3 como ").concat(code));
       }
       reserved.add(code);
       const desc = base.replace(/^[A-Z]{1,5}[\s_-]*0*\d{3,8}/i, "").replace(/^0*\d{1,6}(?!\d)/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
@@ -1264,15 +1288,15 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
             done++;
           } catch (y) {
             err++;
-            ilog2("".concat(f.name, ": ").concat(y.message || y.code));
+            ilog("".concat(f.name, ": ").concat(y.message || y.code));
           }
         } else if (x && x.code === "quota_exceeded") {
           err++;
-          ilog2("La base lleg\xF3 a su l\xEDmite. Se detuvo.");
+          ilog("La base lleg\xF3 a su l\xEDmite. Se detuvo.");
           break;
         } else {
           err++;
-          ilog2("".concat(f.name, ": ").concat(x.message || x.code));
+          ilog("".concat(f.name, ": ").concat(x.message || x.code));
         }
       }
       upd(i + 1);
@@ -1282,13 +1306,19 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     $("#iStat").innerHTML = "<b>".concat(stop ? "Importaci\xF3n detenida" : "Importaci\xF3n terminada", "</b>").concat(files.length, " archivos seleccionados: ").concat(done, " subidos (").concat(skip, " con c\xF3digo repetido, marcados para revisar), ").concat(err, " con error").concat(err ? ". Vuelve a subir solo los que dicen error abajo" : "", ".");
   });
   let descRunning = false, dStop = false;
+  function dlog(m) {
+    const l = $("#dLog");
+    const p = document.createElement("div");
+    p.textContent = m;
+    l.prepend(p);
+  }
   $("#dStop").onclick = () => {
     dStop = true;
     $("#dMsg").textContent = "Se detiene al terminar el grupo actual\u2026";
   };
   $("#dGo").onclick = async () => {
     if (!sample || descRunning) return;
-    const todo = list2().filter((i) => !i.desc && i.th);
+    const todo = list().filter((i) => !i.desc && i.th);
     if (!todo.length) return;
     descRunning = true;
     dStop = false;
@@ -1317,29 +1347,29 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
           await db.doc("disenos/" + it.id).update({ desc: String(a.desc).trim().slice(0, 160), tags, mod: Date.now() });
           done++;
         }
-        dlog2("".concat(grp.map((g) => g.code).join(", "), " listos"));
+        dlog("".concat(grp.map((g) => g.code).join(", "), " listos"));
       } catch (e) {
         if (["not_granted", "sampling_disabled", "images_unavailable", "not_declared"].includes(e.code)) {
-          dlog2("Claude no est\xE1 disponible aqu\xED.");
+          dlog("Claude no est\xE1 disponible aqu\xED.");
           break;
         }
         if (e.code === "rate_limited") {
-          dlog2("Se alcanz\xF3 el l\xEDmite de uso de Claude. Intenta m\xE1s tarde; sigue donde se qued\xF3.");
+          dlog("Se alcanz\xF3 el l\xEDmite de uso de Claude. Intenta m\xE1s tarde; sigue donde se qued\xF3.");
           break;
         }
         fail += grp.length;
-        dlog2("Fall\xF3 el grupo ".concat(grp[0].code, "\u2026: ").concat(e.code || e.message));
+        dlog("Fall\xF3 el grupo ".concat(grp[0].code, "\u2026: ").concat(e.code || e.message));
       }
       $("#dBar").style.width = Math.round(Math.min(todo.length, s + per) / todo.length * 100) + "%";
     }
     descRunning = false;
     $("#dStop").hidden = true;
     $("#dMsg").textContent = "".concat(done, " descritos").concat(fail ? ", ".concat(fail, " sin descripci\xF3n") : "", ". Puedes volver a darle para los que falten.");
-    renderGrid2();
+    renderGrid();
   };
   $("#csv").onclick = async () => {
     const q = (v) => '"' + String(v != null ? v : "").replace(/"/g, '""') + '"';
-    const rows = [["codigo", "descripcion", "categoria", "etiquetas", "estado", "notas"], ...list2().map((i) => [i.code, i.desc, i.cat, (i.tags || []).join(", "), i.estado === "pendiente" ? "pendiente" : "con original", i.nota])];
+    const rows = [["codigo", "descripcion", "categoria", "etiquetas", "estado", "notas"], ...list().map((i) => [i.code, i.desc, i.cat, (i.tags || []).join(", "), i.estado === "pendiente" ? "pendiente" : "con original", i.nota])];
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv" }));
     a.download = "santino-codigos.csv";
@@ -1347,28 +1377,33 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     a.click();
     a.remove();
   };
-  route2();
-  renderGrid2();
+  function applyPerm() {
+    document.querySelectorAll(".w").forEach((el) => el.hidden = !canWrite);
+    $("#mDel").hidden = !canWrite;
+    route();
+  }
+  route();
+  renderGrid();
   (async () => {
-    conn2("Cargando cat\xE1logo\u2026");
+    conn("Cargando cat\xE1logo\u2026");
     let base = [];
     try {
       const r = await fetch("data/catalogo.json", { cache: "no-cache" });
       base = await r.json();
     } catch (e) {
-      conn2("No se pudo cargar el cat\xE1logo. Revisa tu internet y recarga.");
+      conn("No se pudo cargar el cat\xE1logo. Revisa tu internet y recarga.");
       return;
     }
     baseMap = new Map(base.map((x) => [x.id, __spreadProps(__spreadValues({}, x), { code: x.code || x.id })]));
     items = new Map(baseMap);
     loaded = true;
-    conn2("");
-    renderAll2();
+    conn("");
+    renderAll();
     const cfg = window.FIREBASE_CONFIG;
     if (!window.firebase || !cfg || !cfg.apiKey || String(cfg.apiKey).startsWith("PEGA")) {
       canWrite = false;
-      applyPerm2();
-      conn2("Modo solo consulta: falta configurar Firebase (ver LEEME.md).");
+      applyPerm();
+      conn("Modo solo consulta: falta configurar Firebase (ver LEEME.md).");
       return;
     }
     try {
@@ -1376,15 +1411,15 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       db = firebase.firestore();
     } catch (e) {
       canWrite = false;
-      applyPerm2();
-      conn2("No se pudo iniciar Firebase. Revisa firebase-config.js.");
+      applyPerm();
+      conn("No se pudo iniciar Firebase. Revisa firebase-config.js.");
       return;
     }
-    const t = setTimeout(() => conn2("Todav\xEDa no conecta con la base. Los cambios recientes pueden no verse."), 1e4);
+    const t = setTimeout(() => conn("Todav\xEDa no conecta con la base. Los cambios recientes pueden no verse."), 1e4);
     db.collection("disenos").onSnapshot((snap) => {
       if (!snap.metadata.fromCache) {
         clearTimeout(t);
-        conn2("");
+        conn("");
       }
       const m = new Map(baseMap);
       for (const d of snap.docs) {
@@ -1393,14 +1428,14 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         else m.set(d.id, __spreadProps(__spreadValues({}, x), { id: d.id, code: x.code || d.id }));
       }
       items = m;
-      renderAll2();
+      renderAll();
     }, (e) => {
       clearTimeout(t);
-      conn2("No se pudo conectar con la base (" + e.code + "). Revisa las reglas de Firestore.");
+      conn("No se pudo conectar con la base (" + e.code + "). Revisa las reglas de Firestore.");
     });
-    applyPerm2();
+    applyPerm();
   })();
-}
+})();
 </script>
 </body>
 </html>
