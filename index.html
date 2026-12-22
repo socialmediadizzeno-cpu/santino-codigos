@@ -352,9 +352,12 @@ var __spreadValues = (a, b) => {
 var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 {
   let bundle2 = function(p) {
-    if (!bundles.has(p)) bundles.set(p, fetch(p).then((r) => r.ok || !p.startsWith("b/") ? r : fetch(p.slice(2))).then((r) => {
-      if (!r.ok) throw new Error("img");
+    if (!bundles.has(p)) bundles.set(p, fetch(p, { cache: "no-store" }).then((r) => r.ok || !p.startsWith("b/") ? r : fetch(p.slice(2), { cache: "no-store" })).then((r) => {
+      if (!r.ok) throw new Error("HTTP " + r.status + " en " + p);
       return r.blob();
+    }).then((b) => {
+      if (!b.size) throw new Error("archivo vac\xEDo " + p);
+      return b;
     }).catch((e) => {
       bundles.delete(p);
       throw e;
@@ -372,7 +375,11 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     root.querySelectorAll("img[data-r]:not([src])").forEach((im) => {
       refUrl2(im.dataset.r).then((u) => {
         im.src = u;
-      }).catch(() => {
+        im.onerror = () => {
+          if (!hErr++) conn2("La imagen lleg\xF3 pero no se pudo mostrar: " + im.dataset.r);
+        };
+      }).catch((e) => {
+        if (!hErr++) conn2("Error de im\xE1genes: " + (e && e.message || e));
       });
     });
   }, toast2 = function(m) {
@@ -795,6 +802,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     f.onerror = rej;
     f.readAsDataURL(b);
   });
+  let hErr = 0;
   const docId = (c) => String(c).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/ /g, "_").replace(/[^A-Z0-9_-]/g, "_");
   const numOf = (c) => {
     const m = /(\d+)\D*$/.exec(c || "");
@@ -912,7 +920,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     try {
       saveBlob2(await getBlob(it.img || it.th), fileName(it.code));
     } catch (e) {
-      toast2("No se pudo descargar la imagen");
+      toast2("No se pudo: " + (e && e.message || e) + " \xB7 " + (it.img || it.th));
     } finally {
       b.disabled = false;
       b.textContent = "Descargar imagen";
