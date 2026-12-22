@@ -94,7 +94,7 @@ a.btn{text-decoration:none;color:var(--ink)}
 .bulk input{border:1px solid var(--line);border-radius:4px;padding:9px 10px;font-size:16px;min-width:0;flex:1 1 160px;background:var(--bg)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
 .card{border:0;background:var(--card);border-radius:6px;overflow:hidden;text-align:left;padding:0;display:flex;flex-direction:column}
-.card .ph{aspect-ratio:1;background:var(--blue2);display:grid;place-items:center;color:var(--mute);font-size:14px;overflow:hidden}
+.card .ph{aspect-ratio:1;min-height:150px;background:var(--blue2);display:grid;place-items:center;color:var(--mute);font-size:14px;overflow:hidden}
 .card img{width:100%;height:100%;object-fit:cover;display:block}
 .card .t{padding:10px 12px 12px}
 .card .code{font-size:20px;display:block}
@@ -324,10 +324,32 @@ form.f{display:grid;gap:14px;max-width:640px}
 </div>
 <div id="toast" hidden role="status"></div>
 
+<script>
+window.onerror=function(m,u,l){var c=document.getElementById('conn');if(c){c.removeAttribute('hidden');c.textContent='Error en este dispositivo: '+m+' (linea '+l+'). Manda captura.'}};
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 {
   let bundle2 = function(p) {
     if (!bundles.has(p)) bundles.set(p, fetch(p).then((r) => r.ok || !p.startsWith("b/") ? r : fetch(p.slice(2))).then((r) => {
@@ -806,7 +828,7 @@ form.f{display:grid;gap:14px;max-width:640px}
   let lastF = [];
   async function saveTags(it, tags) {
     if (!db) throw new Error("sin base");
-    const x = { ...it, tags, mod: Date.now() };
+    const x = __spreadProps(__spreadValues({}, it), { tags, mod: Date.now() });
     delete x.id;
     await db.doc("disenos/" + it.id).set(x);
   }
@@ -878,7 +900,7 @@ form.f{display:grid;gap:14px;max-width:640px}
     try {
       await navigator.clipboard.writeText(mItem.code);
       toast2("Copiado: " + mItem.code);
-    } catch {
+    } catch (e) {
       toast2(mItem.code);
     }
   };
@@ -889,7 +911,7 @@ form.f{display:grid;gap:14px;max-width:640px}
     b.textContent = "Descargando\u2026";
     try {
       saveBlob2(await getBlob(it.img || it.th), fileName(it.code));
-    } catch {
+    } catch (e) {
       toast2("No se pudo descargar la imagen");
     } finally {
       b.disabled = false;
@@ -919,7 +941,7 @@ form.f{display:grid;gap:14px;max-width:640px}
       for (const it of todo) {
         try {
           z.file(fileName(it.code), await getBlob(it.img || it.th));
-        } catch {
+        } catch (e) {
         }
         n++;
         b.textContent = "Preparando ".concat(n, " de ").concat(todo.length, "\u2026");
@@ -927,7 +949,7 @@ form.f{display:grid;gap:14px;max-width:640px}
       b.textContent = "Comprimiendo\u2026";
       const q = norm($("#q").value).trim().replace(/[^a-z0-9]+/g, "-") || norm(cat || "santino").replace(/[^a-z0-9]+/g, "-");
       saveBlob2(await z.generateAsync({ type: "blob", compression: "STORE" }), "santino-".concat(q, ".zip"));
-    } catch {
+    } catch (e) {
       toast2("No se pudo armar el .zip");
     } finally {
       b.disabled = false;
@@ -1102,12 +1124,12 @@ form.f{display:grid;gap:14px;max-width:640px}
       if (!h) return;
       e.preventDefault();
       wrap.setPointerCapture(e.pointerId);
-      drag = { h, sx: e.clientX, sy: e.clientY, c: { ...crop } };
+      drag = { h, sx: e.clientX, sy: e.clientY, c: __spreadValues({}, crop) };
     });
     wrap.addEventListener("pointermove", (e) => {
       if (!drag) return;
       const r = wrap.getBoundingClientRect();
-      const dx = (e.clientX - drag.sx) / r.width, dy = (e.clientY - drag.sy) / r.height, c = { ...drag.c }, mn = 0.1;
+      const dx = (e.clientX - drag.sx) / r.width, dy = (e.clientY - drag.sy) / r.height, c = __spreadValues({}, drag.c), mn = 0.1;
       if (drag.h === "m") {
         c.x = Math.min(Math.max(0, c.x + dx), 1 - c.w);
         c.y = Math.min(Math.max(0, c.y + dy), 1 - c.h);
@@ -1166,7 +1188,7 @@ form.f{display:grid;gap:14px;max-width:640px}
     resetAlta2();
     try {
       setPrev2(await toBlob(queryCanvas2(), 0.88));
-    } catch {
+    } catch (e) {
     }
     document.querySelector("input[name=est][value=pendiente]").checked = true;
     $("#aNota").value = "Alta desde foto del impreso. Pedir imagen original.";
@@ -1325,11 +1347,11 @@ form.f{display:grid;gap:14px;max-width:640px}
     try {
       const r = await fetch("data/catalogo.json", { cache: "no-cache" });
       base = await r.json();
-    } catch {
+    } catch (e) {
       conn2("No se pudo cargar el cat\xE1logo. Revisa tu internet y recarga.");
       return;
     }
-    baseMap = new Map(base.map((x) => [x.id, { ...x, code: x.code || x.id }]));
+    baseMap = new Map(base.map((x) => [x.id, __spreadProps(__spreadValues({}, x), { code: x.code || x.id })]));
     items = new Map(baseMap);
     loaded = true;
     conn2("");
@@ -1360,7 +1382,7 @@ form.f{display:grid;gap:14px;max-width:640px}
       for (const d of snap.docs) {
         const x = d.data();
         if (x.borrado) m.delete(d.id);
-        else m.set(d.id, { ...x, id: d.id, code: x.code || d.id });
+        else m.set(d.id, __spreadProps(__spreadValues({}, x), { id: d.id, code: x.code || d.id }));
       }
       items = m;
       renderAll2();
